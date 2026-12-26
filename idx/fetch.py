@@ -7,6 +7,9 @@ import yfinance as yf
 OUT = Path("out")
 
 
+CAPS = {}
+
+
 def codes():
     q = yf.EquityQuery("eq", ["exchange", "JKT"])
     found, offset = [], 0
@@ -14,6 +17,7 @@ def codes():
         res = yf.screen(q, offset=offset, size=250, sortField="ticker", sortAsc=True)
         rows = res.get("quotes", [])
         found += [r["symbol"].removesuffix(".JK") for r in rows]
+        CAPS.update({r["symbol"].removesuffix(".JK"): r.get("marketCap") for r in rows})
         offset += len(rows)
         if not rows or offset >= res.get("total", 0):
             return sorted(set(found))
@@ -45,7 +49,7 @@ def main():
             last, prev = bars[-1], bars[-2] if len(bars) > 1 else bars[-1]
             summary.append(dict(code=code, date=last[0], close=last[4],
                                 chg=round((last[4] / prev[4] - 1) * 100, 2) if prev[4] else 0,
-                                value=round(last[4] * last[5])))
+                                value=round(last[4] * last[5]), volume=last[5], mcap=CAPS.get(code)))
         print(f"{min(i + 100, len(names))}/{len(names)}", flush=True)
         time.sleep(2)
     if len(summary) < len(names) * 0.8:
