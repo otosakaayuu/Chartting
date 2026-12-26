@@ -1,6 +1,9 @@
 """Ambil data harian semua saham IDX dari Yahoo Finance, tulis JSON ke folder out/."""
 import json
+import os
 import time
+import urllib.request
+from urllib.parse import urlparse
 from pathlib import Path
 import yfinance as yf
 
@@ -21,6 +24,34 @@ def codes():
         offset += len(rows)
         if not rows or offset >= res.get("total", 0):
             return sorted(set(found))
+
+
+def websites(names):
+    """Domain situs tiap emiten untuk logo. Yang sudah pernah diambil dipakai ulang."""
+    web = {}
+    try:
+        url = f"https://raw.githubusercontent.com/{os.environ['GITHUB_REPOSITORY']}/idx-data/web.json"
+        with urllib.request.urlopen(url, timeout=30) as r:
+            web = json.load(r)
+    except Exception as e:
+        print("belum ada web.json lama:", e)
+    errors, started = 0, time.time()
+    for code in names:
+        if code in web or code == "IHSG":
+            continue
+        if errors >= 10 or time.time() - started > 1200:   # sisanya dilanjutkan run berikutnya
+            break
+        try:
+            info = yf.Ticker(code + ".JK").info
+            if not (info.get("longName") or info.get("shortName")):
+                raise ValueError("info kosong")
+            site = info.get("website") or ""
+            web[code] = urlparse(site if "//" in site else "//" + site).netloc
+            errors = 0
+        except Exception:
+            errors += 1
+        time.sleep(0.3)
+    return web
 
 
 def main():
@@ -54,6 +85,11 @@ def main():
         time.sleep(2)
     if len(summary) < len(names) * 0.8:
         raise SystemExit(f"Hanya {len(summary)} dari {len(names)} berhasil, data lama dibiarkan.")
+    web = websites(names)
+    (OUT / "web.json").write_text(json.dumps(web))
+    for s in summary:
+        s["web"] = web.get(s["code"], "")
+    print("logo:", sum(1 for s in summary if s["web"]), "situs")
     (OUT / "list.json").write_text(json.dumps(summary, separators=(",", ":")))
     print("selesai:", len(summary), "kode")
 

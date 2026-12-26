@@ -138,7 +138,8 @@ let cur={x:'bybit',cat:'linear',sym:'BTCUSDT',name:'BTC',tf:'15m'},pairs=[];
 try{const c=JSON.parse(localStorage.getItem('cur'));if(c&&c.cat!=='spot')Object.assign(cur,c)}catch{}
 const EX={bybit:'Bybit',hl:'Hyperliquid',lighter:'Lighter',idx:'Saham ID'};
 const base=n=>n.replace(/(-?PERP|USDT|USDC|USD)$/,'').replace(/^10+(?=[A-Z])/,'');
-function coin(name,x){if(x==='idx')return `<span class="coin">${name[0]}</span>`;
+const WEB={};
+function coin(name,x){if(x==='idx')return `<span class="coin">${name[0]}${/^[a-z0-9.-]+$/i.test(WEB[name]||'')?`<img alt="" src="https://www.google.com/s2/favicons?domain=${WEB[name]}&sz=64" onerror="this.remove()">`:''}</span>`;
   const c=base(name),k=c.split(':').pop().replace(/^k(?=[A-Z])/,'');
   const alt=`https://assets.coincap.io/assets/icons/${k.toLowerCase()}@2x.png`;
   return `<span class="coin">${k[0]}<img alt="" src="https://app.hyperliquid.xyz/coins/${c}.svg" onerror="if(this.dataset.alt){this.remove()}else{this.dataset.alt=1;this.src='${alt}'}"></span>`}
@@ -160,7 +161,7 @@ const SOURCES={
  'Hyperliquid HIP-3':async()=>(await Promise.all((await HL({type:'perpDexs'})).filter(Boolean).map(d=>hlPerp(d.name)))).flat(),
  'Lighter':async()=>(await getJSON('https://mainnet.zklighter.elliot.ai/api/v1/orderBookDetails')).order_book_details.filter(i=>i.status==='active')
    .map(i=>({...item('lighter','perp',i.symbol),price:+i.last_trade_price,chg:+i.daily_price_change,vol:+i.daily_quote_token_volume})),
- 'Saham ID':async()=>(await idxGet('list.json')).map(i=>({...item('idx','stock',i.code),price:i.close,chg:i.chg,vol:i.volume,mcap:i.mcap}))};
+ 'Saham ID':async()=>(await idxGet('list.json')).map(i=>(WEB[i.code]=i.web,{...item('idx','stock',i.code),price:i.close,chg:i.chg,vol:i.volume,mcap:i.mcap}))};
 const TOP=['BTCUSDT','BTC','ETHUSDT','ETH'],rank=p=>(TOP.indexOf(p.name)+1)||99;
 let found=[],shown=0,only='';
 for(const[x,n]of Object.entries(EX)){const b=document.createElement('button');b.textContent=n;if(x==='idx')b.className='sid';
