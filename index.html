@@ -143,7 +143,7 @@ function coin(name,x,stock){if(x==='idx')return `<span class="coin">${name[0]}${
   const c=base(name),k=c.split(':').pop().replace(/^k(?=[A-Z])/,'');
   const own=`https://app.hyperliquid.xyz/coins/${c}.svg`,alt=`https://assets.coincap.io/assets/icons/${k.toLowerCase()}@2x.png`;
   const hip=`https://app.hyperliquid.xyz/coins/xyz:${k}.svg`; // logo saham di Hyperliquid, dipakai juga untuk Bybit dan Lighter
-  const list=c.includes(':')?[own]:stock?[hip,own]:[own,alt,hip];
+  const list=stock?[hip,own]:c.includes(':')?[own]:[own,alt,hip];
   return `<span class="coin">${k[0]}<img alt="" src="${list[0]}" data-next="${list.slice(1).join(' ')}" onerror="const n=this.dataset.next.split(' ').filter(Boolean);if(n.length){this.dataset.next=n.slice(1).join(' ');this.src=n[0]}else this.remove()"></span>`}
 const HL=body=>getJSON('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 const item=(x,cat,sym,name=sym)=>({x,cat,sym,name});
@@ -192,7 +192,7 @@ function addCap(p){if(p.x==='idx')return;
   const dex=p.name.includes(':'); // HIP-3: hanya dicocokkan dengan saham
   let k=base(p.name).split(':').pop(),m=+((p.name.match(/^10+(?=[A-Z])/)||[1])[0]);
   if(/^k[A-Z]/.test(k)){k=k.slice(1);m=1000}
-  const t=k.toUpperCase(),hit=[...(dex?[]:caps[t]||[]),...(us[t]?[us[t]]:[])].find(([price])=>Math.abs(p.price/(price*m)-1)<.15);
+  const t=k.toUpperCase(),hit=[...(us[t]?[us[t]]:[]),...(dex?[]:caps[t]||[])].find(([price])=>Math.abs(p.price/(price*m)-1)<.15);
   p.mcap=hit?hit[1]:undefined;p.stock=!!hit&&hit===us[t]}
 async function loadCaps(){
   if(Date.now()-capsAt<600000)return;
