@@ -8,7 +8,7 @@
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 *{box-sizing:border-box;margin:0}
-html,body{height:100%;background:#0c1014;color:#c5ced8;font:12px 'IBM Plex Mono',monospace;overflow:hidden}
+html,body{height:100%;background:#000;color:#c5ced8;font:12px 'IBM Plex Mono',monospace;overflow:hidden}
 body{display:flex}
 nav{width:46px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;border-right:1px solid #232b34;overflow-y:auto;scrollbar-width:none}
 button{background:none;border:1px solid transparent;border-radius:4px;color:inherit;font:inherit;cursor:pointer;flex:none}
@@ -49,16 +49,16 @@ nav{padding-top:56px}
 nav button{position:relative}
 #fav{position:absolute;left:50%;top:48px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:2px;padding:3px;background:#151b22;border:1px solid #2b343f;border-radius:6px;touch-action:none;white-space:nowrap;width:max-content;max-width:calc(100% - 16px);flex-wrap:wrap}
 #fav[hidden]{display:none}#fav button{width:32px;height:28px}#fav .grip{cursor:move;padding:0 5px;color:#5c6773}
-#fav button.hide{width:auto;padding:0 8px;border-color:#ef3b3b}
+#fav button.hide{width:auto;padding:0 8px;border-color:#9013d6}
 #fav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.5;vertical-align:middle}
 #ctx{position:absolute;z-index:7;background:#10151b;border:1px solid #2b343f;border-radius:6px;padding:3px}
-#ctx[hidden]{display:none}#ctx button{padding:6px 18px;color:#ef3b3b}
+#ctx[hidden]{display:none}#ctx button{padding:6px 18px;color:#9013d6}
 #picker:not(.idxv){width:min(720px,calc(100% - 16px))}#picker.idxv #head button:last-child{display:none}
 #picker.idxv #head,#picker.idxv #list button.row{grid-template-columns:minmax(0,1.6fr) 1fr .8fr .8fr .9fr}
 #head,#list button.row{display:grid;grid-template-columns:minmax(0,1.6fr) 1fr .8fr .8fr .9fr .8fr;gap:6px;align-items:center;text-align:right}
 #head{padding-left:104px;color:#8592a0}#head button{text-align:right;padding:2px 6px}#head button:first-child{text-align:left}
 #list button.row{flex:none}.nm{display:flex;gap:8px;align-items:center;text-align:left;min-width:0;overflow:hidden}.nm small{display:block;color:#8592a0}
-.up{color:#2fbf8f}.down{color:#ef3b3b}
+.up{color:#2fbf8f}.down{color:#9013d6}
 </style>
 </head>
 <body>
@@ -75,10 +75,10 @@ nav button{position:relative}
 const $=s=>document.querySelector(s), wrap=$('#wrap'), nav=$('nav');
 if(!window.LightweightCharts) $('#status').textContent='Chart library failed to load';
 const chart=LightweightCharts.createChart($('#chart'),{autoSize:true,
-  layout:{attributionLogo:false,background:{color:'#0c1014'},textColor:'#8592a0',fontFamily:'IBM Plex Mono'},
-  grid:{vertLines:{color:'#171e26'},horzLines:{color:'#171e26'}},
+  layout:{attributionLogo:false,background:{color:'#000000'},textColor:'#8592a0',fontFamily:'IBM Plex Mono'},
+  grid:{vertLines:{color:'#111111'},horzLines:{color:'#111111'}},
   timeScale:{timeVisible:true},crosshair:{mode:0},kineticScroll:{mouse:true,touch:true}});
-const candles=chart.addCandlestickSeries({upColor:'#ffffff',downColor:'#ef3b3b',borderVisible:false,wickUpColor:'#ffffff',wickDownColor:'#ef3b3b'});
+const candles=chart.addCandlestickSeries({upColor:'#777777',downColor:'#3d0a5c',borderVisible:true,borderUpColor:'#ffffff',borderDownColor:'#9013d6',wickUpColor:'#ffffff',wickDownColor:'#9013d6'});
 const vol=chart.addHistogramSeries({priceScaleId:'v',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});
 chart.priceScale('v').applyOptions({scaleMargins:{top:.82,bottom:0}});
 const line=c=>chart.addLineSeries({color:c,lineWidth:1,priceLineVisible:false,lastValueVisible:false});
@@ -125,16 +125,22 @@ const ADAPTERS={
 let lastTick=0;
 setInterval(()=>{if(lastTick&&ws&&ws.readyState===1){const d=Math.round((Date.now()-lastTick)/1000);$('#status').textContent=(d<15?'● Live · ':'○ Idle · ')+d+'s ago'}},1000);
 let bars=[],ws,gen=0,timer,shapes=[],key,draft=null;
-const volBar=b=>({time:b.time,value:b.volume,color:b.close>=b.open?'#ffffff44':'#ef3b3b55'});
+const volBar=b=>({time:b.time,value:b.volume,color:b.close>=b.open?'#ffffff44':'#9013d655'});
 const emaVal=(i,n,v)=>i?v[i-1]+(bars[i].close-v[i-1])*2/(n+1):bars[0].close;
 function drawEMA(){for(const e of emas){const v=e[2]=[];bars.forEach((b,i)=>v.push(emaVal(i,e[0],v)));e[1].setData(bars.map((b,i)=>({time:b.time,value:v[i]})))}}
 let pending=new Map();
 let queued=false;
 const queue=()=>{if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;flush()})}};
+let tw=0,seen=null;
+function glide(b){cancelAnimationFrame(tw);const my=gen,from=seen&&seen.time===b.time?seen.close:b.open,t0=performance.now();
+  const step=now=>{if(my!==gen||bars.at(-1)!==b)return;const k=Math.min(1,(now-t0)/220),close=from+(b.close-from)*(1-(1-k)**3);
+    seen={time:b.time,close};candles.update({...b,close});if(k<1)tw=requestAnimationFrame(step)};
+  step(t0)}
 function flush(){for(let b of pending.values()){
   if(isLong(cur.tf)){raw.set(b.time,b);const k=bucket(b.time,cur.tf);b=agg([...raw.values()].filter(v=>bucket(v.time,cur.tf)===k).sort((m,n)=>m.time-n.time),cur.tf)[0]}const last=bars.at(-1);if(!last||b.time<last.time)continue;
+  if(b.time>last.time)candles.update(last);else if(!seen||seen.time!==b.time)seen={time:b.time,close:last.close};
   b.time===last.time?bars[bars.length-1]=b:bars.push(b);const i=bars.length-1;
-  candles.update(b);vol.update(volBar(b));for(const[n,s,v]of emas){v[i]=emaVal(i,n,v);s.update({time:b.time,value:v[i]})}}
+  glide(b);vol.update(volBar(b));for(const[n,s,v]of emas){v[i]=emaVal(i,n,v);s.update({time:b.time,value:v[i]})}}
   pending.clear()}
 let cur={x:'bybit',cat:'linear',sym:'BTCUSDT',name:'BTC',tf:'15m'},pairs=[];
 try{const c=JSON.parse(localStorage.getItem('cur'));if(c&&c.cat!=='spot')Object.assign(cur,c)}catch{}
@@ -301,7 +307,7 @@ function segDist(x,y,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],k=Math.max(0,Math.min(
 function hit(s,x,y){
   const P=s.pts.map(xy),a=P[0],b=P[1]||a;
   if(s.type==='hray')return x>=a[0]-6&&Math.abs(y-a[1])<7;
-  if(s.type==='fib')return x>=Math.min(a[0],b[0])-6&&x<=Math.max(a[0],b[0])+6&&[0,.236,.382,.5,.618,.786,1].some(r=>Math.abs(y-candles.priceToCoordinate(s.pts[1].p+(s.pts[0].p-s.pts[1].p)*r))<7);
+  if(s.type==='fib')return x>=Math.min(a[0],b[0])-6&&x<=Math.max(a[0],b[0])+6&&[-.27,0,.618,.786,1].some(r=>Math.abs(y-candles.priceToCoordinate(s.pts[1].p+(s.pts[0].p-s.pts[1].p)*r))<7);
   if(['rect','range','long','short'].includes(s.type)){const X=P.map(p=>p[0]),Y=P.map(p=>p[1]);
     return x>=Math.min(...X)-6&&x<=Math.max(...X)+6&&y>=Math.min(...Y)-6&&y<=Math.max(...Y)+6}
   return P.some((p,i)=>i&&segDist(x,y,P[i-1],p)<7);
@@ -382,9 +388,13 @@ function paint(s,W){
   const P=s.pts.map(xy),[a,b,c]=P,q=s.pts;g.strokeStyle=s.color;g.lineWidth=s.type==='brush'?2.5:1.5;
   if(s.type==='hray'){stroke([a,[W,a[1]]]);label(q[0].p.toFixed(candles.options().priceFormat.precision),a[0],a[1])}
   else if(s.type==='rect'){box(a,b,s.color+'33')}
-  else if(s.type==='fib'){let ly=[];for(const r of[0,.236,.382,.5,.618,.786,1]){const p=q[1].p+(q[0].p-q[1].p)*r,y=candles.priceToCoordinate(p);
-      stroke([[a[0],y],[b[0],y]]);if(ly.every(v=>Math.abs(v-y)>=12)){ly.push(y);label(r+'  '+p.toFixed(candles.options().priceFormat.precision),Math.min(a[0],b[0]),y)}}}
+  else if(s.type==='fib'){const x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),at=r=>q[1].p+(q[0].p-q[1].p)*r,Y=r=>candles.priceToCoordinate(at(r)),d=candles.options().priceFormat.precision;
+      box([x0,Y(.618)],[x1,Y(.786)],'#9013d633');
+      for(const[r,t,col]of[[-.27,'TP 27%','#2fbf8f'],[0,'0','#8592a0'],[.618,'Entry 61.8%','#b44cff'],[.786,'Entry 78.6%','#b44cff'],[1,'1','#8592a0']]){
+        g.strokeStyle=col;stroke([[x0,Y(r)],[x1,Y(r)]]);label(t+'  '+at(r).toFixed(d),x0,Y(r))}}
   else if(s.type==='range'){box(a,b,s.color+'22');const x=(a[0]+b[0])/2;stroke([[x,a[1]],[x,b[1]]]);
+      const head=(px,py,n)=>stroke([[px-9*Math.cos(n-.5),py-9*Math.sin(n-.5)],[px,py],[px-9*Math.cos(n+.5),py-9*Math.sin(n+.5)]]),ym=(a[1]+b[1])/2;
+      head(x,b[1],b[1]>a[1]?Math.PI/2:-Math.PI/2);stroke([[a[0],ym],[b[0],ym]]);head(b[0],ym,b[0]>a[0]?0:Math.PI);
       label(`${pct(q[0].p,q[1].p)}  ${Math.round(Math.abs(toLogical(q[1].t)-toLogical(q[0].t)))} bar`,x,Math.min(a[1],b[1]))}
   else if((s.type==='long'||s.type==='short')&&c){
       box(a,b,'#2fbf8f33');box(a,[b[0],c[1]],'#e5605e33');stroke([a,[b[0],a[1]]]);
