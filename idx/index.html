@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chart Saham IDX</title>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#0c1014;color:#c5ced8;font:12px monospace}
+body{display:flex;flex-direction:column}
+header{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px;border-bottom:1px solid #232b34}
+input,button{background:#151b22;color:inherit;border:1px solid #2b343f;border-radius:4px;padding:6px 10px;font:inherit}
+button{cursor:pointer}button.on{border-color:#c5ced8}
+#chart{flex:1;min-height:0}
+</style></head><body>
+<header><input id="q" list="codes" placeholder="Kode, mis. BBCA"><datalist id="codes"></datalist>
+<button data-tf="D" class="on">1D</button><button data-tf="W">1W</button><button data-tf="M">1M</button>
+<span id="info">Memuat…</span></header>
+<div id="chart"></div>
+<script>
+// Terisi otomatis di GitHub Pages. Kalau gagal, ganti dengan 'username/nama-repo'.
+const REPO=location.hostname.split('.')[0]+'/'+location.pathname.split('/')[1];
+const DATA=`https://raw.githubusercontent.com/${REPO}/idx-data/`;
+const $=s=>document.querySelector(s);
+const chart=LightweightCharts.createChart($('#chart'),{autoSize:true,layout:{background:{color:'#0c1014'},textColor:'#8592a0'},
+  grid:{vertLines:{color:'#171e26'},horzLines:{color:'#171e26'}}});
+const candles=chart.addCandlestickSeries({upColor:'#ffffff',downColor:'#ef3b3b',borderVisible:false,wickUpColor:'#ffffff',wickDownColor:'#ef3b3b'});
+const vol=chart.addHistogramSeries({priceScaleId:'v',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});
+chart.priceScale('v').applyOptions({scaleMargins:{top:.82,bottom:0}});
+const line=c=>chart.addLineSeries({color:c,lineWidth:1,priceLineVisible:false,lastValueVisible:false});
+const emas=[[20,line('#e0b341')],[50,line('#5b9bd5')]];
+let code='IHSG',tf='D',list=[],gen=0;
+const get=async f=>{const r=await fetch(DATA+f);if(!r.ok)throw Error('HTTP '+r.status);return r.json()};
+function bucket(day){if(tf==='D')return day;if(tf==='M')return day.slice(0,7)+'-01';
+  const d=new Date(day+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10)}
+async function load(){
+  const my=++gen;
+  try{
+    const rows=await get(code+'.json');if(my!==gen)return;
+    const bars=[];
+    for(const[day,o,h,l,c,v]of rows){const t=bucket(day),b=bars.at(-1);
+      if(b&&b.time===t){b.high=Math.max(b.high,h);b.low=Math.min(b.low,l);b.close=c;b.volume+=v}
+      else bars.push({time:t,open:o,high:h,low:l,close:c,volume:v})}
+    candles.applyOptions({priceFormat:{type:'price',precision:code==='IHSG'?2:0,minMove:code==='IHSG'?.01:1}});
+    candles.setData(bars);
+    vol.setData(bars.map(b=>({time:b.time,value:b.volume,color:b.close>=b.open?'#ffffff44':'#ef3b3b55'})));
+    for(const[n,s]of emas){let e=bars[0].close;s.setData(bars.map(b=>({time:b.time,value:e+=(b.close-e)*2/(n+1)})))}
+    chart.timeScale().fitContent();
+    const i=list.find(x=>x.code===code);
+    $('#info').textContent=i?`${code} ${i.close} (${i.chg>0?'+':''}${i.chg}%) · data ${i.date}`:code;
+  }catch(e){if(my===gen){candles.setData([]);vol.setData([]);emas.forEach(x=>x[1].setData([]));$('#info').textContent=`Data ${code} gagal dimuat: ${e.message}`}}
+}
+$('#q').onchange=e=>{const v=e.target.value.trim().toUpperCase().replace(/\.JK$/,'');if(v){code=v;e.target.value='';load()}};
+for(const b of document.querySelectorAll('[data-tf]'))b.onclick=()=>{tf=b.dataset.tf;
+  document.querySelectorAll('[data-tf]').forEach(x=>x.classList.toggle('on',x===b));load()};
+get('list.json').then(l=>{list=l;$('#codes').append(...[...l].sort((a,b)=>b.value-a.value).map(x=>new Option(x.code)));load()})
+  .catch(()=>$('#info').textContent='Data belum ada. Jalankan workflow "Data saham IDX" dulu.');
+</script></body></html>
