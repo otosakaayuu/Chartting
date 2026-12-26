@@ -53,7 +53,9 @@ nav button{position:relative}
 #fav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.5;vertical-align:middle}
 #ctx{position:absolute;z-index:7;background:#10151b;border:1px solid #2b343f;border-radius:6px;padding:3px}
 #ctx[hidden]{display:none}#ctx button{padding:6px 18px;color:#ef3b3b}
-#head,#list button.row{display:grid;grid-template-columns:minmax(0,1.6fr) 1fr .8fr .8fr .9fr;gap:6px;align-items:center;text-align:right}
+#picker:not(.idxv){width:min(720px,calc(100% - 16px))}#picker.idxv #head button:last-child{display:none}
+#picker.idxv #head,#picker.idxv #list button.row{grid-template-columns:minmax(0,1.6fr) 1fr .8fr .8fr .9fr}
+#head,#list button.row{display:grid;grid-template-columns:minmax(0,1.6fr) 1fr .8fr .8fr .9fr .8fr;gap:6px;align-items:center;text-align:right}
 #head{padding-left:104px;color:#8592a0}#head button{text-align:right;padding:2px 6px}#head button:first-child{text-align:left}
 #list button.row{flex:none}.nm{display:flex;gap:8px;align-items:center;text-align:left;min-width:0;overflow:hidden}.nm small{display:block;color:#8592a0}
 .up{color:#2fbf8f}.down{color:#ef3b3b}
@@ -151,38 +153,46 @@ async function bybit(cat){let out=[],c='';
   const t=Object.fromEntries((await getJSON('https://api.bybit.com/v5/market/tickers?category='+cat)).result.list.map(k=>[k.symbol,k]));
   do{const r=(await getJSON(`https://api.bybit.com/v5/market/instruments-info?category=${cat}&limit=1000&cursor=${c}`)).result;
     out.push(...r.list.filter(i=>i.status==='Trading'&&i.contractType.endsWith('Perpetual')).map(i=>{const k=t[i.symbol]||{};
-      return{...item('bybit',cat,i.symbol),price:+k.lastPrice,chg:k.price24hPcnt*100,vol:+(cat==='inverse'?k.volume24h:k.turnover24h)}}));
+      return{...item('bybit',cat,i.symbol),price:+k.lastPrice,chg:k.price24hPcnt*100,vol:+(cat==='inverse'?k.volume24h:k.turnover24h),
+        fr:k.fundingRate?k.fundingRate*800/(+k.fundingIntervalHour||i.fundingInterval/60||8):undefined,oi:+(cat==='inverse'?k.openInterest:k.openInterestValue)||undefined}}));
     c=encodeURIComponent(decodeURIComponent(r.nextPageCursor||''))}while(c);
   return out}
 async function hlPerp(dex){const[m,ctx]=await HL({type:'metaAndAssetCtxs',...(dex&&{dex})});
   return m.universe.map((u,i)=>{const c=ctx[i]||{},p=+(c.midPx||c.markPx);
-    return{...item('hl','perp',u.name),off:u.isDelisted,price:p,chg:(p/c.prevDayPx-1)*100,vol:+c.dayNtlVlm}}).filter(v=>!v.off)}
+    return{...item('hl','perp',u.name),off:u.isDelisted,price:p,chg:(p/c.prevDayPx-1)*100,vol:+c.dayNtlVlm,fr:c.funding!=null?c.funding*800:undefined,oi:c.openInterest*c.markPx||undefined}}).filter(v=>!v.off)}
 const SOURCES={
  'Bybit perp':()=>bybit('linear'),'Bybit inverse':()=>bybit('inverse'),
  'Hyperliquid perp':()=>hlPerp(),
  'Hyperliquid HIP-3':async()=>(await Promise.all((await HL({type:'perpDexs'})).filter(Boolean).map(d=>hlPerp(d.name)))).flat(),
- 'Lighter':async()=>(await getJSON('https://mainnet.zklighter.elliot.ai/api/v1/orderBookDetails')).order_book_details.filter(i=>i.status==='active')
-   .map(i=>({...item('lighter','perp',i.symbol),price:+i.last_trade_price,chg:+i.daily_price_change,vol:+i.daily_quote_token_volume})),
+ 'Lighter':async()=>{const B='https://mainnet.zklighter.elliot.ai/api/v1/';
+   const[d,f]=await Promise.all([getJSON(B+'orderBookDetails'),getJSON(B+'funding-rates').catch(()=>({funding_rates:[]}))]);
+   const fr=new Map(f.funding_rates.filter(r=>r.exchange==='lighter').map(r=>[r.symbol,r.rate*100]));
+   return d.order_book_details.filter(i=>i.status==='active').map(i=>({...item('lighter','perp',i.symbol),price:+i.last_trade_price,chg:+i.daily_price_change,vol:+i.daily_quote_token_volume,
+     fr:fr.get(i.symbol),oi:i.open_interest*i.last_trade_price||undefined}))},
  'Saham ID':async()=>(await idxGet('list.json')).map(i=>(WEB[i.code]=i.web,{...item('idx','stock',i.code),price:i.close,chg:i.chg,vol:i.volume,mcap:i.mcap}))};
 const TOP=['BTCUSDT','BTC','ETHUSDT','ETH'],rank=p=>(TOP.indexOf(p.name)+1)||99;
 let found=[],shown=0,only='';
 for(const[x,n]of Object.entries(EX)){const b=document.createElement('button');b.textContent=n;if(x==='idx')b.className='sid';
   b.onclick=()=>{only=only===x?'':x;for(const c of $('#exf').children)c.classList.toggle('on',c===b&&only===x);showList()};$('#exf').append(b)}
-let sortKey='vol',dir=-1;
+let sortKey='vol',dir=-1,idxView=false;
 const num=v=>Number.isFinite(v),big=v=>!num(v)?'–':v>=1e12?(v/1e12).toFixed(2)+'T':v>=1e9?(v/1e9).toFixed(2)+'B':v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?(v/1e3).toFixed(1)+'K':v.toFixed(0);
 const px=v=>num(v)&&v?v.toLocaleString('en-US',{maximumSignificantDigits:6}):'–';
 function row(p){const b=document.createElement('button'),up=p.chg>=0;b.className='row';
-  b.innerHTML=`<span class="nm">${coin(p.name,p.x,p.stock)}<span><b></b><small>${EX[p.x]}</small></span></span><span>${px(p.price)}</span><span class="${up?'up':'down'}">${num(p.chg)?(up?'+':'')+p.chg.toFixed(2)+'%':'–'}</span><span>${big(p.vol)}</span><span>${big(p.mcap)}</span>`;
+  b.innerHTML=`<span class="nm">${coin(p.name,p.x,p.stock)}<span><b></b><small>${EX[p.x]}</small></span></span><span>${px(p.price)}</span><span class="${up?'up':'down'}">${num(p.chg)?(up?'+':'')+p.chg.toFixed(2)+'%':'–'}</span><span>${big(p.vol)}</span>${idxView?`<span>${big(p.mcap)}</span>`:`<span class="${p.fr>0?'up':p.fr<0?'down':''}">${num(p.fr)?(p.fr>0?'+':'')+p.fr.toFixed(4)+'%':'–'}</span><span>${big(p.oi)}</span>`}`;
   b.querySelector('b').textContent=p.name;b.onclick=()=>{Object.assign(cur,p);$('#picker').hidden=true;load()};return b}
 function more(){$('#list').append(...found.slice(shown,shown+=100).map(row))}
 function showList(keep){const q=$('#q').value.trim().toUpperCase(),l=$('#list'),top=l.scrollTop,n=shown;
+  idxView=only==='idx'||(!only&&!!q&&pairs.filter(p=>p.name.toUpperCase().includes(q)).every(p=>p.x==='idx'));
+  $('#picker').classList.toggle('idxv',idxView);
+  const slot=$('#head').children[4];slot.dataset.s=idxView?'mcap':'fr';slot.dataset.t=idxView?'Mkt Cap':'8H Fund';
+  if(idxView?sortKey==='fr'||sortKey==='oi':sortKey==='mcap')sortKey='vol';
   const val=p=>num(p[sortKey])?p[sortKey]:-Infinity;
   found=pairs.filter(p=>(only?p.x===only:q||p.x!=='idx')&&p.name.toUpperCase().includes(q)).sort((a,b)=>sortKey==='name'?dir*a.name.localeCompare(b.name):dir*(val(a)-val(b)));
   $('#q').placeholder='Search '+pairs.filter(p=>only?p.x===only:p.x!=='idx').length+' pairs';
   for(const h of $('#head').children)h.textContent=h.dataset.t+(h.dataset.s===sortKey?(dir<0?' ▼':' ▲'):'');
   l.replaceChildren();shown=0;more();if(keep===true){while(shown<n&&shown<found.length)more();l.scrollTop=top}else l.scrollTop=0}
-for(const[k,t]of[['name','Name'],['price','Price'],['chg','24H %'],['vol','Volume'],['mcap','Mkt Cap']]){const h=document.createElement('button');h.dataset.s=k;h.dataset.t=t;
-  h.onclick=()=>{dir=sortKey===k?-dir:k==='name'?1:-1;sortKey=k;showList()};$('#head').append(h)}
+for(const[k,t]of[['name','Name'],['price','Price'],['chg','24H %'],['vol','Volume'],['fr','8H Fund'],['oi','OI']]){const h=document.createElement('button');h.dataset.s=k;h.dataset.t=t;
+  h.onclick=()=>{const k=h.dataset.s;dir=sortKey===k?-dir:k==='name'?1:-1;sortKey=k;showList()};$('#head').append(h)}
 $('#list').onscroll=e=>{const l=e.target;if(l.scrollTop+l.clientHeight>l.scrollHeight-200)more()};
 const store={};
 /* market cap crypto dari CoinGecko (1000 koin teratas). Dicocokkan lewat simbol DAN harga, supaya tidak salah koin */
