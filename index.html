@@ -139,10 +139,12 @@ try{const c=JSON.parse(localStorage.getItem('cur'));if(c&&c.cat!=='spot')Object.
 const EX={bybit:'Bybit',hl:'Hyperliquid',lighter:'Lighter',idx:'Saham ID'};
 const base=n=>n.replace(/(-?PERP|USDT|USDC|USD)$/,'').replace(/^10+(?=[A-Z])/,'');
 const WEB={};
-function coin(name,x){if(x==='idx')return `<span class="coin">${name[0]}${/^[a-z0-9.-]+$/i.test(WEB[name]||'')?`<img alt="" src="https://www.google.com/s2/favicons?domain=${WEB[name]}&sz=64" onerror="this.remove()">`:''}</span>`;
+function coin(name,x,stock){if(x==='idx')return `<span class="coin">${name[0]}${/^[a-z0-9.-]+$/i.test(WEB[name]||'')?`<img alt="" src="https://www.google.com/s2/favicons?domain=${WEB[name]}&sz=64" onerror="this.remove()">`:''}</span>`;
   const c=base(name),k=c.split(':').pop().replace(/^k(?=[A-Z])/,'');
-  const alt=`https://assets.coincap.io/assets/icons/${k.toLowerCase()}@2x.png`;
-  return `<span class="coin">${k[0]}<img alt="" src="https://app.hyperliquid.xyz/coins/${c}.svg" onerror="if(this.dataset.alt){this.remove()}else{this.dataset.alt=1;this.src='${alt}'}"></span>`}
+  const own=`https://app.hyperliquid.xyz/coins/${c}.svg`,alt=`https://assets.coincap.io/assets/icons/${k.toLowerCase()}@2x.png`;
+  const hip=`https://app.hyperliquid.xyz/coins/xyz:${k}.svg`; // logo saham di Hyperliquid, dipakai juga untuk Bybit dan Lighter
+  const list=c.includes(':')?[own]:stock?[hip,own]:[own,alt,hip];
+  return `<span class="coin">${k[0]}<img alt="" src="${list[0]}" data-next="${list.slice(1).join(' ')}" onerror="const n=this.dataset.next.split(' ').filter(Boolean);if(n.length){this.dataset.next=n.slice(1).join(' ');this.src=n[0]}else this.remove()"></span>`}
 const HL=body=>getJSON('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 const item=(x,cat,sym,name=sym)=>({x,cat,sym,name});
 async function bybit(cat){let out=[],c='';
@@ -170,7 +172,7 @@ let sortKey='vol',dir=-1;
 const num=v=>Number.isFinite(v),big=v=>!num(v)?'–':v>=1e12?(v/1e12).toFixed(2)+'T':v>=1e9?(v/1e9).toFixed(2)+'B':v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?(v/1e3).toFixed(1)+'K':v.toFixed(0);
 const px=v=>num(v)&&v?v.toLocaleString('en-US',{maximumSignificantDigits:6}):'–';
 function row(p){const b=document.createElement('button'),up=p.chg>=0;b.className='row';
-  b.innerHTML=`<span class="nm">${coin(p.name,p.x)}<span><b></b><small>${EX[p.x]}</small></span></span><span>${px(p.price)}</span><span class="${up?'up':'down'}">${num(p.chg)?(up?'+':'')+p.chg.toFixed(2)+'%':'–'}</span><span>${big(p.vol)}</span><span>${big(p.mcap)}</span>`;
+  b.innerHTML=`<span class="nm">${coin(p.name,p.x,p.stock)}<span><b></b><small>${EX[p.x]}</small></span></span><span>${px(p.price)}</span><span class="${up?'up':'down'}">${num(p.chg)?(up?'+':'')+p.chg.toFixed(2)+'%':'–'}</span><span>${big(p.vol)}</span><span>${big(p.mcap)}</span>`;
   b.querySelector('b').textContent=p.name;b.onclick=()=>{Object.assign(cur,p);$('#picker').hidden=true;load()};return b}
 function more(){$('#list').append(...found.slice(shown,shown+=100).map(row))}
 function showList(keep){const q=$('#q').value.trim().toUpperCase(),l=$('#list'),top=l.scrollTop,n=shown;
@@ -191,7 +193,7 @@ function addCap(p){if(p.x==='idx')return;
   let k=base(p.name).split(':').pop(),m=+((p.name.match(/^10+(?=[A-Z])/)||[1])[0]);
   if(/^k[A-Z]/.test(k)){k=k.slice(1);m=1000}
   const t=k.toUpperCase(),hit=[...(dex?[]:caps[t]||[]),...(us[t]?[us[t]]:[])].find(([price])=>Math.abs(p.price/(price*m)-1)<.15);
-  p.mcap=hit?hit[1]:undefined}
+  p.mcap=hit?hit[1]:undefined;p.stock=!!hit&&hit===us[t]}
 async function loadCaps(){
   if(Date.now()-capsAt<600000)return;
   capsAt=Date.now();const next={};
@@ -211,9 +213,9 @@ $('#q').oninput=()=>showList();
 async function load(){
   if(cur.x==='idx'&&SEC[cur.tf]<86400)cur.tf='1d';
   for(const b of document.querySelectorAll('[data-tf]'))b.hidden=cur.x==='idx'&&SEC[b.dataset.tf]<86400;
-  const my=++gen,{x,sym:s,tf,name}=cur,a=ADAPTERS[x];
+  const my=++gen,{x,sym:s,tf,name,stock}=cur,a=ADAPTERS[x];
   try{localStorage.setItem('cur',JSON.stringify(cur))}catch{}
-  $('#pair').innerHTML='<svg viewBox="0 0 20 20"><path d="M9 3a6 6 0 100 12a6 6 0 000-12zM13.5 13.5L18 18"/></svg> '+coin(name,x)+' '+name+' <span class="ex">'+EX[x]+'</span>';lastTick=0;
+  $('#pair').innerHTML='<svg viewBox="0 0 20 20"><path d="M9 3a6 6 0 100 12a6 6 0 000-12zM13.5 13.5L18 18"/></svg> '+coin(name,x,stock)+' '+name+' <span class="ex">'+EX[x]+'</span>';lastTick=0;
   for(const b of document.querySelectorAll('[data-tf]'))b.classList.toggle('on',b.dataset.tf===tf);
   clearInterval(timer);if(ws){ws.onclose=null;ws.close()}
   key='draw:'+x+':'+s;draft=null;sel=null;showEdit();
