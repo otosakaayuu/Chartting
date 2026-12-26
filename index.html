@@ -184,12 +184,13 @@ for(const[k,t]of[['name','Name'],['price','Price'],['chg','24H %'],['vol','Volum
 $('#list').onscroll=e=>{const l=e.target;if(l.scrollTop+l.clientHeight>l.scrollHeight-200)more()};
 const store={};
 /* market cap crypto dari CoinGecko (1000 koin teratas). Dicocokkan lewat simbol DAN harga, supaya tidak salah koin */
-let caps={},capsAt=0;
+let caps={},capsAt=0,us={};
 try{({caps,capsAt}=JSON.parse(localStorage.getItem('caps'))||{caps:{},capsAt:0})}catch{}
-function addCap(p){if(p.x==='idx'||p.name.includes(':'))return;
-  let k=base(p.name),m=+((p.name.match(/^10+(?=[A-Z])/)||[1])[0]);
+function addCap(p){if(p.x==='idx')return;
+  const dex=p.name.includes(':'); // HIP-3: hanya dicocokkan dengan saham
+  let k=base(p.name).split(':').pop(),m=+((p.name.match(/^10+(?=[A-Z])/)||[1])[0]);
   if(/^k[A-Z]/.test(k)){k=k.slice(1);m=1000}
-  const hit=(caps[k.toUpperCase()]||[]).find(([price])=>Math.abs(p.price/(price*m)-1)<.15);
+  const t=k.toUpperCase(),hit=[...(dex?[]:caps[t]||[]),...(us[t]?[us[t]]:[])].find(([price])=>Math.abs(p.price/(price*m)-1)<.15);
   p.mcap=hit?hit[1]:undefined}
 async function loadCaps(){
   if(Date.now()-capsAt<600000)return;
@@ -202,6 +203,7 @@ async function loadCaps(){
     localStorage.setItem('caps',JSON.stringify({caps,capsAt}))
   }catch{capsAt=Date.now()-540000}   // kena batas: coba lagi 1 menit lagi
 }
+idxGet('us.json').then(j=>{us=j;pairs.forEach(addCap);if(!$('#picker').hidden)showList(true)}).catch(()=>{});
 function refresh(){loadCaps();for(const[n,f]of Object.entries(SOURCES))f().then(l=>{store[n]=l;pairs=Object.values(store).flat();pairs.forEach(addCap);if(!$('#picker').hidden)showList(true)}).catch(()=>{if(!store[n])$('#status').textContent=n+' list failed'})}
 refresh();setInterval(()=>{if(!$('#picker').hidden&&!document.hidden)refresh()},20000);
 $('#pair').onclick=()=>{const p=$('#picker');p.hidden=!p.hidden;if(!p.hidden){$('#q').value='';showList();$('#q').focus();refresh()}};

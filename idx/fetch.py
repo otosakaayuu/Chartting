@@ -54,6 +54,25 @@ def websites(names):
     return web
 
 
+def us_caps():
+    """Harga dan market cap saham AS (di atas $1 miliar) untuk pair saham di venue crypto."""
+    q = yf.EquityQuery("and", [yf.EquityQuery("eq", ["region", "us"]),
+                               yf.EquityQuery("gt", ["intradaymarketcap", 1_000_000_000])])
+    out, offset = {}, 0
+    while offset < 8000:
+        res = yf.screen(q, offset=offset, size=250, sortField="intradaymarketcap", sortAsc=False)
+        rows = res.get("quotes", [])
+        for r in rows:
+            price, cap = r.get("regularMarketPrice"), r.get("marketCap")
+            if price and cap:
+                out[r["symbol"].replace("-", ".")] = [price, cap]
+        offset += len(rows)
+        if not rows or offset >= res.get("total", 0):
+            break
+        time.sleep(1)
+    return out
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     names = codes()
@@ -85,6 +104,12 @@ def main():
         time.sleep(2)
     if len(summary) < len(names) * 0.8:
         raise SystemExit(f"Hanya {len(summary)} dari {len(names)} berhasil, data lama dibiarkan.")
+    try:
+        us = us_caps()
+        (OUT / "us.json").write_text(json.dumps(us, separators=(",", ":")))
+        print("saham AS:", len(us))
+    except Exception as e:
+        print("market cap saham AS gagal:", e)
     web = websites(names)
     (OUT / "web.json").write_text(json.dumps(web))
     for s in summary:
