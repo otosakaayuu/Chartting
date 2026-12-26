@@ -225,6 +225,8 @@ idxGet('us.json').then(j=>{us=j;pairs.forEach(addCap);if(!$('#picker').hidden)sh
 function refresh(){loadCaps();for(const[n,f]of Object.entries(SOURCES))f().then(l=>{store[n]=l;pairs=Object.values(store).flat();pairs.forEach(addCap);if(!$('#picker').hidden)showList(true)}).catch(()=>{if(!store[n])$('#status').textContent=n+' list failed'})}
 refresh();setInterval(()=>{if(!$('#picker').hidden&&!document.hidden)refresh()},20000);
 $('#pair').onclick=()=>{const p=$('#picker');p.hidden=!p.hidden;if(!p.hidden){$('#q').value='';showList();$('#q').focus();refresh()}};
+// klik di luar daftar pair = tutup (klik itu tidak ikut menggambar/menggeser)
+addEventListener('pointerdown',e=>{const p=$('#picker');if(p.hidden||p.contains(e.target)||$('#pair').contains(e.target))return;p.hidden=true;if($('#wrap').contains(e.target)){e.stopPropagation();e.preventDefault()}},true);
 $('#q').oninput=()=>showList();
 async function load(){
   if(cur.x==='idx'&&SEC[cur.tf]<86400)cur.tf='1d';
