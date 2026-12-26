@@ -183,7 +183,26 @@ for(const[k,t]of[['name','Name'],['price','Price'],['chg','24H %'],['vol','Volum
   h.onclick=()=>{dir=sortKey===k?-dir:k==='name'?1:-1;sortKey=k;showList()};$('#head').append(h)}
 $('#list').onscroll=e=>{const l=e.target;if(l.scrollTop+l.clientHeight>l.scrollHeight-200)more()};
 const store={};
-function refresh(){for(const[n,f]of Object.entries(SOURCES))f().then(l=>{store[n]=l;pairs=Object.values(store).flat();if(!$('#picker').hidden)showList(true)}).catch(()=>{if(!store[n])$('#status').textContent=n+' list failed'})}
+/* market cap crypto dari CoinGecko (1000 koin teratas). Dicocokkan lewat simbol DAN harga, supaya tidak salah koin */
+let caps={},capsAt=0;
+try{({caps,capsAt}=JSON.parse(localStorage.getItem('caps'))||{caps:{},capsAt:0})}catch{}
+function addCap(p){if(p.x==='idx'||p.name.includes(':'))return;
+  let k=base(p.name),m=+((p.name.match(/^10+(?=[A-Z])/)||[1])[0]);
+  if(/^k[A-Z]/.test(k)){k=k.slice(1);m=1000}
+  const hit=(caps[k.toUpperCase()]||[]).find(([price])=>Math.abs(p.price/(price*m)-1)<.15);
+  p.mcap=hit?hit[1]:undefined}
+async function loadCaps(){
+  if(Date.now()-capsAt<600000)return;
+  capsAt=Date.now();const next={};
+  try{for(let page=1;page<=4;page++){
+      const l=await getJSON('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page='+page);
+      for(const c of l)if(c.market_cap)(next[c.symbol.toUpperCase()]||=[]).push([c.current_price,c.market_cap]);
+      caps={...caps,...next};pairs.forEach(addCap);if(!$('#picker').hidden)showList(true);
+      await new Promise(r=>setTimeout(r,2500))}
+    localStorage.setItem('caps',JSON.stringify({caps,capsAt}))
+  }catch{capsAt=Date.now()-540000}   // kena batas: coba lagi 1 menit lagi
+}
+function refresh(){loadCaps();for(const[n,f]of Object.entries(SOURCES))f().then(l=>{store[n]=l;pairs=Object.values(store).flat();pairs.forEach(addCap);if(!$('#picker').hidden)showList(true)}).catch(()=>{if(!store[n])$('#status').textContent=n+' list failed'})}
 refresh();setInterval(()=>{if(!$('#picker').hidden&&!document.hidden)refresh()},20000);
 $('#pair').onclick=()=>{const p=$('#picker');p.hidden=!p.hidden;if(!p.hidden){$('#q').value='';showList();$('#q').focus();refresh()}};
 $('#q').oninput=()=>showList();
