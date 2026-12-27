@@ -537,6 +537,7 @@ async function runScan(){if(scan.busy||(Date.now()-scan.t<6e5&&scan.data.length)
     scan.done++;if(!$('#scr').hidden&&tab!=='fund')draw();await sleep(wait)}}));
   scan.busy=false;scan.t=Date.now();if(!$('#scr').hidden)draw()}
 const sign=(v,d=2)=>(v>0?'+':'')+v.toFixed(d)+'%',tone=(v,t)=>`<span class="${v>=0?'up':'down'}">${t}</span>`;
+const fund=p=>num(p.fr)?tone(p.fr,sign(p.fr,4)):'–';
 function srow(p,cells){const b=document.createElement('button');b.innerHTML=`<span>${coin(p.name,p.x)} <span class="t"></span> <small>${SHORT[p.x]}</small></span>`+cells.map(c=>`<span>${c}</span>`).join('');
   b.querySelector('.t').textContent=keyOf(p);b.onclick=()=>{Object.assign(cur,p);$('#scr').hidden=true;load()};$('#rows').append(b)}
 const head=c=>{const b=document.createElement('button');b.className='h';b.innerHTML=c.map(v=>`<span>${v}</span>`).join('');$('#rows').append(b)};
@@ -548,12 +549,12 @@ function draw(){for(const b of $('#tabs').children)b.classList.toggle('on',b.dat
       const f=a.map(p=>p.fr),gap=a.length>1?Math.max(...f)-Math.min(...f):0,ext=a.reduce((m,p)=>Math.abs(p.fr)>Math.abs(m.fr)?p:m);
       return{at,gap,ext,score:Math.max(gap,Math.abs(ext.fr))}}).filter(Boolean).sort((a,b)=>b.score-a.score).slice(0,25)
      .forEach(r=>srow(r.ext,[...['bybit','hl','lighter'].map(x=>r.at[x]?tone(r.at[x].fr,sign(r.at[x].fr,4)):'–'),r.gap?r.gap.toFixed(4)+'%':'–']));
-  }else if(tab==='vol'){note(prog+'Volume 24 jam dibanding rata-rata 20 hari. Hanya yang 1,5× ke atas.');head(['Koin','Volume','24H','7 hari','']);
-    scan.data.filter(r=>r.vr>=1.5).sort((a,b)=>b.vr-a.vr).slice(0,25).forEach(r=>srow(r.p,[r.vr.toFixed(1)+'×',tone(r.p.chg,sign(r.p.chg)),tone(r.r7,sign(r.r7)),'']));
+  }else if(tab==='vol'){note(prog+'Volume 24 jam dibanding rata-rata 20 hari. Hanya yang 1,5× ke atas.');head(['Koin','Volume','24H','7 hari','Funding 8j']);
+    scan.data.filter(r=>r.vr>=1.5).sort((a,b)=>b.vr-a.vr).slice(0,25).forEach(r=>srow(r.p,[r.vr.toFixed(1)+'×',tone(r.p.chg,sign(r.p.chg)),tone(r.r7,sign(r.r7)),fund(r.p)]));
   }else if(tab==='rs'){const bt=scan.btc&&scan.data.length?(pairs.find(p=>p.sym==='BTCUSDT'&&p.x==='bybit')?.price/scan.btc.at(-7).close-1)*100:NaN;
-    note(prog+'Selisih return 7 hari terhadap BTC'+(num(bt)?' (BTC '+sign(bt)+')':'')+'. Atas: 12 terkuat. Bawah: 12 terlemah.');head(['Koin','vs BTC','7 hari','Volume','']);
+    note(prog+'Selisih return 7 hari terhadap BTC'+(num(bt)?' (BTC '+sign(bt)+')':'')+'. Atas: 12 terkuat. Bawah: 12 terlemah.');head(['Koin','vs BTC','7 hari','Volume','Funding 8j']);
     if(num(bt)){const a=scan.data.filter(r=>keyOf(r.p)!=='BTC').sort((x,y)=>y.r7-x.r7);
-      (a.length>24?[...a.slice(0,12),...a.slice(-12)]:a).forEach(r=>srow(r.p,[tone(r.r7-bt,sign(r.r7-bt)),sign(r.r7),r.vr.toFixed(1)+'×','']))}
+      (a.length>24?[...a.slice(0,12),...a.slice(-12)]:a).forEach(r=>srow(r.p,[tone(r.r7-bt,sign(r.r7-bt)),sign(r.r7),r.vr.toFixed(1)+'×',fund(r.p)]))}
   }else{note(prog+'Harga tembus high atau low 20 hari, dengan volume 1,5× rata-rata atau lebih.');head(['Koin','Arah','Jarak','Volume','24H']);
     scan.data.filter(r=>r.vr>=1.5&&(r.p0>r.hi||r.p0<r.lo)).sort((a,b)=>b.vr-a.vr).forEach(r=>{const up=r.p0>r.hi;
       srow(r.p,[tone(up?1:-1,up?'Naik':'Turun'),sign((r.p0/(up?r.hi:r.lo)-1)*100),r.vr.toFixed(1)+'×',tone(r.p.chg,sign(r.p.chg))])})}
