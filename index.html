@@ -515,8 +515,8 @@ setInterval(()=>{const el=$('#cd'),b=bars.at(-1),tf=cur.tf;el.textContent='';if(
 /* ---------- screener: 100 koin paling likuid di 3 bursa ---------- */
 const SHORT={bybit:'BY',hl:'HL',lighter:'LT'},keyOf=p=>base(p.name).replace(/^k(?=[A-Z])/,'');
 let tab='fund',scan={t:0,data:[],done:0,total:0,fail:0,busy:false,btc:null};
-function universe(){const m=new Map();for(const p of pairs){if(!SHORT[p.x]||p.cat==='inverse'||!(p.vol>0))continue;const k=keyOf(p);m.has(k)?m.get(k).push(p):m.set(k,[p])}
-  return[...m].map(([k,v])=>{v.sort((a,b)=>b.vol-a.vol);return{k,v,main:v.find(p=>p.x==='bybit'&&p.vol>=1e6)||v.find(p=>p.x==='hl')||v[0]}}).sort((a,b)=>b.v[0].vol-a.v[0].vol).slice(0,100)}
+function universe(max=100){const m=new Map();for(const p of pairs){if(!SHORT[p.x]||p.cat==='inverse'||!(p.vol>0))continue;const k=keyOf(p);m.has(k)?m.get(k).push(p):m.set(k,[p])}
+  return[...m].map(([k,v])=>{v.sort((a,b)=>b.vol-a.vol);return{k,v,main:v.find(p=>p.x==='bybit'&&p.vol>=1e6)||v.find(p=>p.x==='hl')||v[0]}}).sort((a,b)=>b.v[0].vol-a.v[0].vol).slice(0,max)}
 let ltIds;
 async function daily(p,h4){const now=Date.now(),n=h4?120:40,from=now-n*(h4?144e5:864e5),iv=h4?'4h':'1d';
   if(p.x==='bybit')return(await getJSON(`https://api.bybit.com/v5/market/kline?category=${p.cat}&symbol=${p.sym}&interval=${h4?240:'D'}&limit=${n}`)).result.list.reverse().map(k=>bar(+k[0],...k.slice(1,6)));
@@ -551,7 +551,7 @@ function pennant(d,price){const n=d.length;if(n<60)return null;let pk=n-60;for(l
   return st&&{st,pole,gap}}
 let pen={t:0,data:[],done:0,total:0,fail:0,busy:false};
 async function runPen(){if(pen.busy||scan.busy||(Date.now()-pen.t<9e5&&pen.total))return;
-  const list=universe();if(!list.length)return;pen={t:0,data:[],done:0,total:list.length,fail:0,busy:true};
+  const list=universe(500).filter(u=>u.v[0].vol>=1e5);if(!list.length)return;pen={t:0,data:[],done:0,total:list.length,fail:0,busy:true};
   const now=Date.now()/1000;
   await Promise.all([['bybit',80],['hl',1500],['lighter',1600]].map(async([x,wait])=>{for(const u of list.filter(u=>u.main.x===x)){
     try{const d=(await retry(u.main,true)).filter(c=>c.time+14400<=now),r=pennant(d,u.main.price);if(r)pen.data.push({p:u.main,...r})}
@@ -579,7 +579,7 @@ function draw(){for(const b of $('#tabs').children)b.classList.toggle('on',b.dat
     note(prog+'Selisih return 7 hari terhadap BTC'+(num(bt)?' (BTC '+sign(bt)+')':'')+'. Atas: 12 terkuat. Bawah: 12 terlemah.');head(['Koin','vs BTC','7 hari','Volume','Funding 8j']);
     if(num(bt)){const a=scan.data.filter(r=>keyOf(r.p)!=='BTC').sort((x,y)=>y.r7-x.r7);
       (a.length>24?[...a.slice(0,12),...a.slice(-12)]:a).forEach(r=>srow(r.p,[tone(r.r7-bt,sign(r.r7-bt)),sign(r.r7),r.vr.toFixed(1)+'×',fund(r.p)]))}
-  }else{note((pen.busy?`Memindai ${pen.done}/${pen.total}… `:pen.fail?pen.fail+' koin gagal dimuat. ':'')+'Candle 4 jam: naik 30%+, lalu segitiga menyempit. Tembus = sudah close di atas garis. Siap = maksimal 3% di bawahnya.');
+  }else{note((pen.busy?`Memindai ${pen.done}/${pen.total}… `:pen.fail?pen.fail+' koin gagal dimuat. ':'')+'Sampai 500 koin (volume $100K+). Candle 4 jam: naik 30%+, lalu segitiga menyempit. Tembus = sudah close di atas garis. Siap = maksimal 3% di bawahnya.');
     head(['Koin','Status','Tiang','Ke garis','Funding 8j']);const rank={Tembus:0,Siap:1,Terbentuk:2};
     pen.data.slice().sort((a,b)=>rank[a.st]-rank[b.st]||a.gap-b.gap).forEach(r=>srow(r.p,[r.st,'+'+r.pole.toFixed(0)+'%',sign(r.gap),fund(r.p)],'4h'))}
   if($('#rows').children.length<2&&!(tab==='brk'?pen:scan).busy&&pairs.length)$('#rows').append('Tidak ada yang lolos saat ini.');
