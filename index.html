@@ -56,7 +56,7 @@ nav button{position:relative}
 #fav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.5;vertical-align:middle}
 #ctx{position:absolute;z-index:7;background:#10151b;border:1px solid #2b343f;border-radius:6px;padding:3px}
 #ctx[hidden]{display:none}#ctx button{padding:6px 18px;color:#9013d6}
-#picker:not(.idxv){width:min(720px,calc(100% - 16px))}#picker.idxv #head button:last-child{display:none}
+#picker:not(.idxv){width:min(720px,calc(100% - 16px))}#picker.idxv #head button:last-child{display:none!important}
 #picker.idxv #head,#picker.idxv #list button.row{grid-template-columns:minmax(0,1.6fr) 1fr .8fr .8fr .9fr}
 #head,#list button.row{display:grid;grid-template-columns:minmax(0,1.6fr) 1fr .8fr .8fr .9fr .8fr;gap:6px;align-items:center;text-align:right}
 #head{padding-left:104px;color:#8592a0}#head button{text-align:right;padding:2px 6px}#head button:first-child{text-align:left}
@@ -65,7 +65,10 @@ nav button{position:relative}
 #indbtn{position:absolute;left:8px;top:44px;z-index:4;background:#151b22;border-color:#2b343f;padding:3px 8px;font-size:11px}
 #ind{position:absolute;left:8px;top:70px;z-index:5;width:190px;background:#10151b;border:1px solid #2b343f;border-radius:6px;padding:4px;display:flex;flex-direction:column;font-size:11px}
 #ind[hidden]{display:none}#ind button{text-align:left;padding:4px 6px}#ind small{color:#8592a0;padding:4px 6px;line-height:1.5}
-nav button[title="Screener"]{margin-top:18px}
+nav button[title="Screener"]{margin-top:54px}
+#picker:not([hidden]) #head button:not(:first-child),#list button.row>span:not(.nm){border-left:1px solid #2b343f;padding-right:6px;align-self:stretch;display:flex;align-items:center;justify-content:flex-end}
+#list{scrollbar-width:thin;scrollbar-color:#2b343f transparent}
+#list button.row.cur{outline:1px solid #c5ced8;outline-offset:-2px;background:#1b232c;border-radius:6px}
 #scr{position:absolute;left:8px;top:44px;bottom:40px;z-index:8;width:min(560px,calc(100% - 16px));display:flex;flex-direction:column;gap:6px;background:#10151b;border:1px solid #2b343f;border-radius:6px;padding:8px}
 #scr[hidden]{display:none}#tabs{display:flex;gap:4px;flex-wrap:wrap}#tabs button{padding:5px 8px}#snote{color:#8592a0;font-size:11px;line-height:1.5}
 #rows{overflow-y:auto;flex:1}#rows button{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(4,1fr);gap:6px;width:100%;text-align:right;align-items:center;padding:6px 4px}
@@ -144,6 +147,7 @@ const ADAPTERS={
 let lastTick=0;
 setInterval(()=>{if(lastTick&&ws&&ws.readyState===1){const d=Math.round((Date.now()-lastTick)/1000);$('#status').textContent=(d<15?'● Live · ':'○ Idle · ')+d+'s ago'}},1000);
 let bars=[],ws,gen=0,timer,shapes=[],key,draft=null;
+const hist={u:[],r:[],last:'[]'};
 const volBar=b=>({time:b.time,value:b.volume,color:b.close>=b.open?'#e9e3f733':'#a855f74d'});
 const emaVal=(i,n,v)=>i?v[i-1]+(bars[i].close-v[i-1])*2/(n+1):bars[0].close;
 function drawEMA(){for(const e of emas){const v=e[2]=[];bars.forEach((b,i)=>v.push(emaVal(i,e[0],v)));e[1].setData(bars.map((b,i)=>({time:b.time,value:v[i]})))}}
@@ -253,7 +257,10 @@ const num=v=>Number.isFinite(v),big=v=>!num(v)?'–':v>=1e12?(v/1e12).toFixed(2)
 const px=v=>num(v)&&v?v.toLocaleString('en-US',{maximumSignificantDigits:6}):'–';
 function row(p){const b=document.createElement('button'),up=p.chg>=0;b.className='row';
   b.innerHTML=`<span class="nm">${coin(p.name,p.x,p.stock)}<span><b></b><small>${EX[p.x]}</small></span></span><span>${px(p.price)}</span><span class="${up?'up':'down'}">${num(p.chg)?(up?'+':'')+p.chg.toFixed(2)+'%':'–'}</span><span>${big(p.vol)}</span>${idxView?`<span>${big(p.mcap)}</span>`:`<span class="${p.fr>0?'up':p.fr<0?'down':''}">${num(p.fr)?(p.fr>0?'+':'')+p.fr.toFixed(4)+'%':'–'}</span><span>${big(p.oi)}</span>`}`;
-  b.querySelector('b').textContent=p.name;b.querySelector('.nm').prepend(star(p));b.onclick=()=>{Object.assign(cur,p);$('#picker').hidden=true;load()};return b}
+  b.querySelector('b').textContent=p.name;b.querySelector('.nm').prepend(star(p));b.onclick=()=>{Object.assign(cur,p);$('#picker').hidden=true;load()};b.classList.toggle('cur',isCur(p));return b}
+const isCur=p=>p.x===cur.x&&p.sym===cur.sym&&(!cur.cat||p.cat===cur.cat);
+new MutationObserver(()=>{if($('#picker').hidden)return;setTimeout(()=>{const i=found.findIndex(isCur);if(i<0||i>600)return;while(shown<=i)more();
+  $('#list .cur')?.scrollIntoView({block:'nearest'})},0)}).observe($('#picker'),{attributes:true,attributeFilter:['hidden']});
 function more(){$('#list').append(...found.slice(shown,shown+=100).map(row))}
 function showList(keep){const q=$('#q').value.trim().toUpperCase(),l=$('#list'),top=l.scrollTop,n=shown;
   const inTab=p=>only==='watch'?watch.has(wkey(p)):only?p.x===only:q||p.x!=='idx',match=pairs.filter(p=>inTab(p)&&p.name.toUpperCase().includes(q));
@@ -308,6 +315,7 @@ async function load(){
   key='draw:'+x+':'+s;draft=null;sel=null;showEdit();
   try{shapes=JSON.parse(localStorage.getItem(key))||[]}catch{shapes=[]}
   shapes=shapes.filter(o=>o.type==='hray'||o.type==='brush'||o.pts.some(p=>p.p!==o.pts[0].p||p.t!==o.pts[0].t));
+  hist.u=[];hist.r=[];hist.last=JSON.stringify(shapes);
   pending.clear();bars=[];candles.setData([]);vol.setData([]);drawEMA();drawInd();$('#status').textContent='Loading…';
   try{const btf=baseTf(x,tf);let h=await a.history(s,btf);if(my!==gen)return;if(!h.length)throw Error('no data');
     raw=new Map(h.map(b=>[b.time,b]));if(isLong(tf))h=agg(h,tf);bars=h;const p=h.at(-1).close,d=x==='idx'&&s!=='IHSG'?0:p>100?2:p>1?4:p>.01?6:8;
@@ -357,7 +365,8 @@ for(const[k,[t,d]]of Object.entries(TOOLS))add(ico(d),t,()=>pick(tool===k?'curso
 const COLOR='#c4a6ff';
 add(ico('M3 4h14l-5 6v6l-4-2v-4z'),'Screener',()=>openScr());
 add(ico('M5 2h10v16H5zM7 5h6v3H7zM7 11h1M12 11h1M7 15h1M12 15h1'),'Calculator',()=>{const c=$('#calc');c.hidden=!c.hidden;fill()});
-add(ico('M7 5L3 9l4 4M3 9h9a4 4 0 010 8H9'),'Undo',()=>{shapes.pop();sel=null;showEdit();save()});
+add(ico('M7 5L3 9l4 4M3 9h9a4 4 0 010 8H9'),'Undo (Ctrl+Z)',()=>undo());
+add(ico('M13 5l4 4-4 4M17 9H8a4 4 0 000 8h3'),'Redo (Ctrl+Y)',()=>redo());
 const clr=add(ico('M4 6h12M8 6V4h4v2M6 6l1 11h6l1-11'),'Delete all (click twice)',()=>{if(clr.classList.contains('on')){shapes=[];sel=null;showEdit();save();for(const k in on)on[k]=false;applyInd();clr.classList.remove('on')}else{clr.classList.add('on');setTimeout(()=>clr.classList.remove('on'),2500)}});
 const favs=Object.keys(TOOLS);
 const fav=$('#fav');
@@ -372,7 +381,12 @@ drawFav();
 for(const tf of TFS){const b=document.createElement('button');b.textContent=tf;b.dataset.tf=tf;b.onclick=()=>{cur.tf=tf;load()};$('#tfs').append(b)}
 function pick(k){finish();tool=k;for(const b of document.querySelectorAll('[data-k]'))b.classList.toggle('on',b.dataset.k===k);
   const on=k==='cursor';chart.applyOptions({handleScroll:{pressedMouseMove:on,horzTouchDrag:on,vertTouchDrag:on,mouseWheel:true},handleScale:{axisPressedMouseMove:on,pinch:on,mouseWheel:true}});redraw()}
-const save=()=>{try{localStorage.setItem(key,JSON.stringify(shapes))}catch{}redraw()};
+function step(from,to){if(!from.length)return;to.push(hist.last);hist.last=from.pop();shapes=JSON.parse(hist.last);draft=null;sel=null;showEdit();
+  try{localStorage.setItem(key,hist.last)}catch{}redraw()}
+const undo=()=>step(hist.u,hist.r),redo=()=>step(hist.r,hist.u);
+addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();
+  if(k==='z'||k==='y'){e.preventDefault();k==='y'||e.shiftKey?redo():undo()}});
+const save=()=>{const now=JSON.stringify(shapes);if(now!==hist.last){hist.u.push(hist.last);if(hist.u.length>100)hist.u.shift();hist.r=[];hist.last=now}try{localStorage.setItem(key,JSON.stringify(shapes))}catch{}redraw()};
 function finish(){if(draft&&draft.type==='path'){draft.pts.pop();if(draft.pts.length>1)shapes.push(draft);save()}draft=null}
 addEventListener('keydown',e=>{if((e.key==='Delete'||e.key==='Backspace')&&sel&&e.target.tagName!=='INPUT'){shapes=shapes.filter(x=>x!==sel);sel=null;showEdit();save()}if(e.key==='Enter'){if(draft&&draft.type==='path'){finish();pick('cursor')}}if(e.key==='Escape'){draft=null;sel=null;showEdit();$('#picker').hidden=true;pick('cursor')}});
 
