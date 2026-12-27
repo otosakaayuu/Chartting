@@ -99,7 +99,8 @@ def main():
             last, prev = bars[-1], bars[-2] if len(bars) > 1 else bars[-1]
             summary.append(dict(code=code, date=last[0], close=last[4],
                                 chg=round((last[4] / prev[4] - 1) * 100, 2) if prev[4] else 0,
-                                value=round(last[4] * last[5]), volume=last[5], mcap=CAPS.get(code)))
+                                value=round(last[4] * last[5]), volume=last[5], mcap=CAPS.get(code),
+                                adtv=round(sum(b[4] * b[5] for b in bars[-20:]) / len(bars[-20:]))))
         print(f"{min(i + 100, len(names))}/{len(names)}", flush=True)
         time.sleep(2)
     if len(summary) < len(names) * 0.8:
