@@ -516,6 +516,8 @@ function hitung(){const m=+F.modal.value,r=+F.risiko.value,e=+F.entry.value,st=+
     '\nPosition value: '+f(nilai)+'\nMargin: '+f(nilai/lev)+'\nLoss if stopped: '+f(rugi)+
     (nilai/lev>m?'\n⚠ Margin exceeds capital':'')+(Math.abs(e-st)/e>.8/lev?'\n⚠ Stop is near or past liquidation price':'')}
 setInterval(()=>{if(!$('#calc').hidden)fill()},500);
+// klik di luar menutup kalkulator; isinya tetap tersimpan di kolom
+addEventListener('pointerdown',e=>{const c=$('#calc');if(!c.hidden&&!c.contains(e.target)&&!e.target.closest('[title="Calculator"]'))c.hidden=true},true);
 /* ---------- hitung mundur candle ---------- */
 setInterval(()=>{const el=$('#cd'),b=bars.at(-1),tf=cur.tf;el.textContent='';if(!b||cur.x==='idx')return;
   let end=b.time+SEC[tf];if(tf in MONTHS){const d=new Date(b.time*1000);end=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+MONTHS[tf],1)/1000}
