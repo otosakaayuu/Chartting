@@ -474,10 +474,10 @@ const label=(t,x,y)=>{g.fillStyle='#e6edf3';g.fillText(t,x+4,y-4)};
 // sejauh mana posisi sudah berjalan: mulai saat harga menyentuh entry, berhenti di TP, SL, atau ujung kotak
 function progress(s){const[e,tp,sl]=s.pts,up=s.type==='long',t0=Math.min(e.t,tp.t),t1=Math.max(e.t,tp.t);let on=false,end=null;
   for(const b of bars){if(b.time<t0)continue;if(b.time>t1)break;
-    if(!on){if(b.low>e.p||b.high<e.p)continue;on=true}
-    if(up?b.low<=sl.p:b.high>=sl.p)return{t:b.time,p:sl.p};
-    if(up?b.high>=tp.p:b.low<=tp.p)return{t:b.time,p:tp.p};
-    end={t:b.time,p:b.close}}
+    if(!on){if(b.low>e.p||b.high<e.p)continue;on=b.time}
+    if(up?b.low<=sl.p:b.high>=sl.p)return{from:on,t:b.time,p:sl.p};
+    if(up?b.high>=tp.p:b.low<=tp.p)return{from:on,t:b.time,p:tp.p};
+    end={from:on,t:b.time,p:b.close}}
   return end}
 function paint(s,W){
   const P=s.pts.map(xy),[a,b,c]=P,q=s.pts,info=s===sel||s===hov||s===draft;
@@ -495,12 +495,12 @@ function paint(s,W){
       label(pct(q[0].p,q[1].p),x,Math.min(a[1],b[1]))}
   else if((s.type==='long'||s.type==='short')&&c){
       box(a,b,'#2fbf8f33');box(a,[b[0],c[1]],'#e5605e33');stroke([a,[b[0],a[1]]]);
-      // arsir bagian yang sudah berjalan + panah putus-putus (belum tersentuh: panah ke target)
-      const run=progress(s),z=run?xy(run):b;
-      if(run)box(a,z,(run.p-q[0].p)*(s.type==='long'?1:-1)>=0?'#2fbf8f40':'#e5605e40');
-      if(Math.hypot(z[0]-a[0],z[1]-a[1])>4){const n=Math.atan2(z[1]-a[1],z[0]-a[0]);g.save();g.strokeStyle='#aab4bf';g.lineWidth=1.2;
-        g.setLineDash([6,5]);stroke([a,z]);g.setLineDash([]);
-        stroke([[z[0]-9*Math.cos(n-.45),z[1]-9*Math.sin(n-.45)],z,[z[0]-9*Math.cos(n+.45),z[1]-9*Math.sin(n+.45)]]);g.restore()}
+      // hanya muncul kalau candle sudah masuk entry; ujungnya mengikuti candle terakhir
+      const run=progress(s);
+      if(run){const from=[xy({t:run.from,p:q[0].p})[0],a[1]],z=xy(run),win=(run.p-q[0].p)*(s.type==='long'?1:-1)>=0;
+        g.save();g.globalAlpha=1;box(from,z,win?'#2fbf8f59':'#e5605e59');
+        const n=Math.atan2(z[1]-from[1],z[0]-from[0]);g.strokeStyle='#c3ccd5';g.lineWidth=1.2;g.setLineDash([6,5]);stroke([from,z]);g.setLineDash([]);
+        if(Math.hypot(z[0]-from[0],z[1]-from[1])>6)stroke([[z[0]-9*Math.cos(n-.45),z[1]-9*Math.sin(n-.45)],z,[z[0]-9*Math.cos(n+.45),z[1]-9*Math.sin(n+.45)]]);g.restore()}
       const rr=Math.abs(q[1].p-q[0].p)/Math.abs(q[0].p-q[2].p);
       if(info){label('Target '+pct(q[0].p,q[1].p),a[0],b[1]);label('Stop '+pct(q[0].p,q[2].p),a[0],c[1]);label('RR 1:'+rr.toFixed(2),a[0],a[1])}}
   else if(s.type==='brush'){g.lineCap=g.lineJoin='round';g.beginPath();g.moveTo(...a);for(let i=1;i<P.length-1;i++)g.quadraticCurveTo(...P[i],(P[i][0]+P[i+1][0])/2,(P[i][1]+P[i+1][1])/2);g.lineTo(...P.at(-1));g.stroke()}
