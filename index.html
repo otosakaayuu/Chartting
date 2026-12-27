@@ -75,7 +75,7 @@ nav button[title="Screener"]{margin-top:18px}
 #calc[hidden]{display:none}#calc label{display:flex;justify-content:space-between;align-items:center;gap:8px}#calc input{width:120px;padding:4px}
 #calc output{white-space:pre-line;line-height:1.6;border-top:1px solid #232b34;padding-top:5px}
 </style>
-<style>#sync{position:fixed;z-index:50;left:60px;bottom:40px;width:280px;display:flex;flex-direction:column;gap:8px;padding:12px;background:#10151b;border:1px solid #2b343f;border-radius:8px;color:#c5ced8;font:12px monospace}#sync[hidden],#sync [hidden]{display:none}#sync input,#sync button{background:#151b22;color:inherit;border:1px solid #2b343f;border-radius:4px;padding:7px;font:inherit}#sync div{display:flex;gap:6px}#sync button{cursor:pointer}</style>
+<style>#syncbtn{position:fixed;z-index:49;left:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px))}#sync{position:fixed;z-index:50;left:60px;bottom:8px;width:280px;display:flex;flex-direction:column;gap:8px;padding:12px;background:#10151b;border:1px solid #2b343f;border-radius:8px;color:#c5ced8;font:12px monospace}#sync[hidden],#sync [hidden]{display:none}#sync input,#sync button{background:#151b22;color:inherit;border:1px solid #2b343f;border-radius:4px;padding:7px;font:inherit}#sync div{display:flex;gap:6px}#sync button{cursor:pointer}</style>
 </head>
 <body>
 <nav></nav>
@@ -700,7 +700,8 @@ q('#sgo').onclick=()=>{const t=q('#stoken').value.trim();if(t){put(TOKEN,t);q('#
   if(!localStorage.getItem(TOKEN))return show('Paste your token first');sync()};
 q('#sout').onclick=()=>{for(const k of[TOKEN,META,GIST])localStorage.removeItem(k);show('Logged out. Local data is kept.')};
 box.addEventListener('keydown',e=>e.stopPropagation());
-add('<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 18a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.5 1.2A3.9 3.9 0 0 1 17.5 18z"/></svg>','Sync',()=>{box.hidden=!box.hidden;show(msg||(localStorage.getItem(TOKEN)?'Connected':'Not connected'))});
+const sbtn=add('<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 18a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.5 1.2A3.9 3.9 0 0 1 17.5 18z"/></svg>','Sync',()=>{box.hidden=!box.hidden;show(msg||(localStorage.getItem(TOKEN)?'Connected':'Not connected'))});
+sbtn.id='syncbtn';
 addEventListener('pointerdown',e=>{if(!box.hidden&&!box.contains(e.target)&&!e.target.closest('[title="Sync"]'))box.hidden=true},true);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 sync();
