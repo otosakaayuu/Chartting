@@ -566,9 +566,9 @@ function srow(p,cells,tf){const b=document.createElement('button');b.innerHTML=`
 const head=c=>{const b=document.createElement('button');b.className='h';b.innerHTML=c.map(v=>`<span>${v}</span>`).join('');$('#rows').append(b)};
 function draw(){for(const b of $('#tabs').children)b.classList.toggle('on',b.dataset.t===tab);const top=$('#rows').scrollTop;$('#rows').replaceChildren();
   const prog=scan.busy?`Memindai ${scan.done}/${scan.total}… `:scan.fail?`${scan.fail} koin gagal dimuat. `:'',note=t=>$('#snote').textContent=t;
-  if(tab==='fund'){note('Funding disetarakan per 8 jam: 12 paling negatif lalu 12 paling positif. Selisih dihitung dari bursa bervolume minimal $100K. Belum dipotong fee.');
+  if(tab==='fund'){note('Funding disetarakan per 8 jam: 12 paling negatif lalu 12 paling positif. Hanya koin yang ada di minimal 2 bursa (volume $100K+). Tanda – berarti tidak ada datanya di bursa itu. Belum dipotong fee.');
     head(['Koin','Bybit','HL','Lighter','Selisih']);
-    universe().map(u=>{const at={};for(const p of u.v)if(num(p.fr)&&!at[p.x])at[p.x]=p;const a=Object.values(at).filter(p=>p.vol>=1e5);if(u.v[0].vol<1e6||!a.length)return null;
+    universe().map(u=>{const at={};for(const p of u.v)if(num(p.fr)&&!at[p.x])at[p.x]=p;const a=Object.values(at).filter(p=>p.vol>=1e5);if(u.v[0].vol<1e6||a.length<2)return null;
       const f=a.map(p=>p.fr),gap=a.length>1?Math.max(...f)-Math.min(...f):0,ext=a.reduce((m,p)=>Math.abs(p.fr)>Math.abs(m.fr)?p:m);
       return{at,gap,ext}}).filter(Boolean).sort((a,b)=>a.ext.fr-b.ext.fr)
      .filter((r,i,a)=>(i<12&&r.ext.fr<0)||(i>=a.length-12&&r.ext.fr>0))
