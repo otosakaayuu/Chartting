@@ -75,6 +75,7 @@ nav button[title="Screener"]{margin-top:18px}
 #calc[hidden]{display:none}#calc label{display:flex;justify-content:space-between;align-items:center;gap:8px}#calc input{width:120px;padding:4px}
 #calc output{white-space:pre-line;line-height:1.6;border-top:1px solid #232b34;padding-top:5px}
 </style>
+<style>#sync{position:fixed;z-index:50;left:60px;bottom:40px;width:280px;display:flex;flex-direction:column;gap:8px;padding:12px;background:#10151b;border:1px solid #2b343f;border-radius:8px;color:#c5ced8;font:12px monospace}#sync[hidden],#sync [hidden]{display:none}#sync input,#sync button{background:#151b22;color:inherit;border:1px solid #2b343f;border-radius:4px;padding:7px;font:inherit}#sync div{display:flex;gap:6px}#sync button{cursor:pointer}</style>
 </head>
 <body>
 <nav></nav>
@@ -632,6 +633,78 @@ setInterval(()=>{if(document.hidden)return;const old=t=>t&&Date.now()-t>=36e5;
   if(old(snapT))updFund();if(old(scan.t))runScan();else if(old(pen.t))runPen()},60000);
 addEventListener('pointerdown',e=>{const el=$('#scr');if(!el.hidden&&!el.contains(e.target)&&!e.target.closest('[title="Screener"]')){el.hidden=true;if($('#wrap').contains(e.target)){e.stopPropagation();e.preventDefault()}}},true);
 pick('cursor');applyInd();load();
+</script>
+<script>
+/* ---- Sync via GitHub Gist: watchlist, drawings, indicators, calculator settings ---- */
+(()=>{
+const FILE='chart-sync.json',TOKEN='gh_token',META='sync_meta',GIST='sync_gist';
+const synced=k=>k==='watch'||k==='ind'||k==='money'||k.startsWith('draw:');
+const rawSet=Storage.prototype.setItem;
+const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
+const put=(k,v)=>rawSet.call(localStorage,k,v);
+let busy=false,again=false,timer=0,msg='';
+
+async function api(path,opt={}){
+  const r=await fetch('https://api.github.com'+path,{...opt,cache:'no-store',headers:{Authorization:'Bearer '+localStorage.getItem(TOKEN),Accept:'application/vnd.github+json'}});
+  if(!r.ok)throw Error(r.status===401?'Token invalid or expired':'GitHub error '+r.status);
+  return r.json()}
+async function findGist(){
+  let id=localStorage.getItem(GIST);if(id)return id;
+  for(let page=1;page<=5;page++){const l=await api('/gists?per_page=100&page='+page),g=l.find(g=>g.files[FILE]);
+    if(g){put(GIST,g.id);return g.id}if(l.length<100)break}
+  return null}
+
+async function sync(){
+  if(!localStorage.getItem(TOKEN))return;
+  if(busy){again=true;return}
+  busy=true;show('Syncing…');
+  try{
+    let id=await findGist(),remote={};
+    if(id){const f=(await api('/gists/'+id)).files[FILE];
+      if(f)remote=JSON.parse(f.truncated?await(await fetch(f.raw_url,{cache:'no-store'})).text():f.content)}
+    const old=read(META),first=!old,meta=old||{},out={...remote};
+    const keys=new Set([...Object.keys(remote),...Object.keys(localStorage)].filter(synced));
+    let changed=false,upload=!id;
+    for(const k of keys){const r=remote[k],l=localStorage.getItem(k),t=meta[k]||0;
+      if(r&&(first||l===null||r.t>t)){
+        let v=r.v,at=r.t;
+        // first connect: keep the watchlist from both devices
+        if(first&&k==='watch'&&l){v=JSON.stringify([...new Set([...JSON.parse(r.v),...JSON.parse(l)])]);if(v!==r.v){at=Date.now();out[k]={v,t:at};upload=true}}
+        if(v!==l){put(k,v);changed=true}meta[k]=at}
+      else if(l!==null&&(!r||l!==r.v)){out[k]={v:l,t:t||Date.now()};meta[k]=out[k].t;upload=true}}
+    if(upload){const files={[FILE]:{content:JSON.stringify(out)}};
+      if(id)await api('/gists/'+id,{method:'PATCH',body:JSON.stringify({files})});
+      else{id=(await api('/gists',{method:'POST',body:JSON.stringify({description:'Chart sync',public:false,files})})).id;put(GIST,id)}}
+    put(META,JSON.stringify(meta));
+    show('Synced '+new Date().toLocaleTimeString('en-GB'));
+    if(changed)location.reload();
+  }catch(e){if(/404/.test(e.message))localStorage.removeItem(GIST);show(e.message)}
+  busy=false;if(again){again=false;sync()}}
+
+// every change to synced data is time-stamped, then uploaded after 3 s
+Storage.prototype.setItem=function(k,v){
+  const diff=this===localStorage&&synced(k)&&this.getItem(k)!==String(v);
+  rawSet.call(this,k,v);
+  if(diff&&localStorage.getItem(TOKEN)){const m=read(META);
+    if(m){m[k]=Date.now();put(META,JSON.stringify(m))}
+    clearTimeout(timer);timer=setTimeout(sync,3000)}};
+
+const box=document.createElement('div');box.id='sync';box.hidden=true;
+box.innerHTML=`<b>Sync (GitHub Gist)</b>
+<input id="stoken" type="password" placeholder="Paste token (gist scope only)" autocomplete="off">
+<div><button id="sgo">Connect / Sync now</button><button id="sout">Log out</button></div><small id="smsg"></small>`;
+document.body.append(box);
+const q=s=>box.querySelector(s);
+function show(m){msg=m;q('#smsg').textContent=m;q('#stoken').hidden=!!localStorage.getItem(TOKEN)}
+q('#sgo').onclick=()=>{const t=q('#stoken').value.trim();if(t){put(TOKEN,t);q('#stoken').value=''}
+  if(!localStorage.getItem(TOKEN))return show('Paste your token first');sync()};
+q('#sout').onclick=()=>{for(const k of[TOKEN,META,GIST])localStorage.removeItem(k);show('Logged out. Local data is kept.')};
+box.addEventListener('keydown',e=>e.stopPropagation());
+add('<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 18a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.5 1.2A3.9 3.9 0 0 1 17.5 18z"/></svg>','Sync',()=>{box.hidden=!box.hidden;show(msg||(localStorage.getItem(TOKEN)?'Connected':'Not connected'))});
+addEventListener('pointerdown',e=>{if(!box.hidden&&!box.contains(e.target)&&!e.target.closest('[title="Sync"]'))box.hidden=true},true);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+sync();
+})();
 </script>
 </body>
 </html>
