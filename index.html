@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -84,9 +84,9 @@ nav button[title="Screener"]{margin-top:18px}
   <div id="calc" hidden></div>
   <div id="scr" hidden><div id="tabs"></div><div id="snote"></div><div id="rows"></div></div>
   <div id="wrap"><div id="chart"></div></div>
-  <div id="top"><button id="pair"></button><div id="tfs"></div><span id="cd" title="Sisa waktu candle"></span><span id="status"></span></div>
+  <div id="top"><button id="pair"></button><div id="tfs"></div><span id="cd" title="Time left in candle"></span><span id="status"></span></div>
   <a id="attr" href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™ © TradingView, Inc.</a><div id="edit" hidden></div>
-  <div id="picker" hidden><input id="q" placeholder="Cari pair, mis. BTC" autocomplete="off"><div id="head"></div><div id="body"><div id="exf"></div><div id="list"></div></div></div>
+  <div id="picker" hidden><input id="q" placeholder="Search pair, e.g. BTC" autocomplete="off"><div id="head"></div><div id="body"><div id="exf"></div><div id="list"></div></div></div>
 </div>
 <script>
 const $=s=>document.querySelector(s), wrap=$('#wrap'), nav=$('nav');
@@ -131,7 +131,7 @@ const ADAPTERS={
  idx:{history:async s=>(await idxGet(s+'.json')).map(([d,o,h,l,c,v])=>bar(Date.parse(d),o,h,l,c,v))},
  lighter:{
   async history(s,tf){const B='https://mainnet.zklighter.elliot.ai/api/v1/';
-   const m=(await getJSON(B+'orderBookDetails')).order_book_details.find(x=>x.symbol===s);if(!m)throw Error('pair tidak ada di Lighter');
+   const m=(await getJSON(B+'orderBookDetails')).order_book_details.find(x=>x.symbol===s);if(!m)throw Error('pair not found on Lighter');
    this.id=m.market_id;const now=Date.now();
    const j=await getJSON(`${B}candles?market_id=${this.id}&resolution=${tf}&start_timestamp=${now-SEC[tf]*500000}&end_timestamp=${now}&count_back=500`);
    return (j.c||[]).map(lc).sort((a,b)=>a.time-b.time)},
@@ -202,7 +202,7 @@ function flush(){for(let b of pending.values()){
   pending.clear()}
 let cur={x:'bybit',cat:'linear',sym:'BTCUSDT',name:'BTC',tf:'15m'},pairs=[];
 try{const c=JSON.parse(localStorage.getItem('cur'));if(c&&c.cat!=='spot')Object.assign(cur,c)}catch{}
-const EX={bybit:'Bybit',hl:'Hyperliquid',lighter:'Lighter',idx:'Saham ID'};
+const EX={bybit:'Bybit',hl:'Hyperliquid',lighter:'Lighter',idx:'ID Stocks'};
 const base=n=>n.replace(/(-?PERP|USDT|USDC|USD)$/,'').replace(/^10+(?=[A-Z])/,'');
 const WEB={};
 function coin(name,x,stock){if(x==='idx')return `<span class="coin">${name[0]}${/^[a-z0-9.-]+$/i.test(WEB[name]||'')?`<img alt="" src="https://www.google.com/s2/favicons?domain=${WEB[name]}&sz=64" onerror="this.remove()">`:''}</span>`;
@@ -235,7 +235,7 @@ const SOURCES={
    const fr=new Map(f.funding_rates.filter(r=>r.exchange==='lighter').map(r=>[r.symbol,r.rate*100]));
    return d.order_book_details.filter(i=>i.status==='active').map(i=>({...item('lighter','perp',i.symbol),price:+i.last_trade_price,chg:+i.daily_price_change,vol:+i.daily_quote_token_volume,
      fr:fr.get(i.symbol),oi:i.open_interest*i.last_trade_price||undefined}))},
- 'Saham ID':async()=>(await idxGet('list.json')).map(i=>(WEB[i.code]=i.web,{...item('idx','stock',i.code),price:i.close,chg:i.chg,vol:i.volume,mcap:i.mcap}))};
+ 'ID Stocks':async()=>(await idxGet('list.json')).map(i=>(WEB[i.code]=i.web,{...item('idx','stock',i.code),price:i.close,chg:i.chg,vol:i.volume,mcap:i.mcap}))};
 const TOP=['BTCUSDT','BTC','ETHUSDT','ETH'],rank=p=>(TOP.indexOf(p.name)+1)||99;
 let found=[],shown=0,only='';
 for(const[x,n]of Object.entries(EX)){const b=document.createElement('button');b.textContent=n;if(x==='idx')b.className='sid';
@@ -243,10 +243,10 @@ for(const[x,n]of Object.entries(EX)){const b=document.createElement('button');b.
 let sortKey='vol',dir=-1,idxView=false;
 let watch=new Set();try{watch=new Set(JSON.parse(localStorage.getItem('watch'))||[])}catch{}
 const wkey=p=>p.x+':'+p.cat+':'+p.sym;
-function star(p){const e=document.createElement('span'),set=()=>{const on=watch.has(wkey(p));e.textContent=on?'★':'☆';e.classList.toggle('on',on);e.title=on?'Hapus dari pantauan':'Pantau'};
+function star(p){const e=document.createElement('span'),set=()=>{const on=watch.has(wkey(p));e.textContent=on?'★':'☆';e.classList.toggle('on',on);e.title=on?'Remove from watchlist':'Add to watchlist'};
   e.className='wstar';set();e.onclick=ev=>{ev.stopPropagation();watch.delete(wkey(p))||watch.add(wkey(p));try{localStorage.setItem('watch',JSON.stringify([...watch]))}catch{}
     set();if(only==='watch'&&!$('#picker').hidden)showList(true)};return e}
-{const b=document.createElement('button');b.textContent='★ Pantau';b.onclick=()=>{only=only==='watch'?'':'watch';for(const c of $('#exf').children)c.classList.toggle('on',c===b&&only==='watch');showList()};$('#exf').prepend(b)}
+{const b=document.createElement('button');b.textContent='★ Watchlist';b.onclick=()=>{only=only==='watch'?'':'watch';for(const c of $('#exf').children)c.classList.toggle('on',c===b&&only==='watch');showList()};$('#exf').prepend(b)}
 const num=v=>Number.isFinite(v),big=v=>!num(v)?'–':v>=1e12?(v/1e12).toFixed(2)+'T':v>=1e9?(v/1e9).toFixed(2)+'B':v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?(v/1e3).toFixed(1)+'K':v.toFixed(0);
 const px=v=>num(v)&&v?v.toLocaleString('en-US',{maximumSignificantDigits:6}):'–';
 function row(p){const b=document.createElement('button'),up=p.chg>=0;b.className='row';
@@ -307,7 +307,7 @@ async function load(){
   try{shapes=JSON.parse(localStorage.getItem(key))||[]}catch{shapes=[]}
   shapes=shapes.filter(o=>o.type==='hray'||o.type==='brush'||o.pts.some(p=>p.p!==o.pts[0].p||p.t!==o.pts[0].t));
   pending.clear();bars=[];candles.setData([]);vol.setData([]);drawEMA();drawInd();$('#status').textContent='Loading…';
-  try{const btf=baseTf(x,tf);let h=await a.history(s,btf);if(my!==gen)return;if(!h.length)throw Error('data kosong');
+  try{const btf=baseTf(x,tf);let h=await a.history(s,btf);if(my!==gen)return;if(!h.length)throw Error('no data');
     raw=new Map(h.map(b=>[b.time,b]));if(isLong(tf))h=agg(h,tf);bars=h;const p=h.at(-1).close,d=x==='idx'&&s!=='IHSG'?0:p>100?2:p>1?4:p>.01?6:8;
     candles.applyOptions({priceFormat:{type:'price',precision:d,minMove:10**-d}});
     candles.setData(h);vol.setData(h.map(volBar));drawEMA();drawInd();chart.priceScale('right').applyOptions({autoScale:true});chart.timeScale().scrollToRealTime();redraw();
@@ -315,7 +315,7 @@ async function load(){
   }catch(e){if(my===gen)$('#status').textContent='Error: '+e.message}
 }
 function connect(my,a,s,tf){
-  if(!a.url){$('#status').textContent='Saham ID · data harian '+new Date(bars.at(-1).time*1000).toISOString().slice(0,10);return}
+  if(!a.url){$('#status').textContent='ID Stocks · daily data '+new Date(bars.at(-1).time*1000).toISOString().slice(0,10);return}
   ws=new WebSocket(a.url(s,tf));
   ws.onopen=()=>{$('#status').textContent='Waiting for data…';if(a.sub)ws.send(JSON.stringify(a.sub(s,tf)));
     if(a.ping)timer=setInterval(()=>ws.send(JSON.stringify(a.ping)),20000)};
@@ -344,9 +344,9 @@ const at=e=>{const r=wrap.getBoundingClientRect(),[x0,w]=axis(),y=e.clientY-r.to
 
 /* ---------- gambar ---------- */
 const ico=d=>`<svg viewBox="0 0 20 20"><path d="${d}"/></svg>`;
-const TOOLS={trend:['Garis','M4 16L16 4M3 17h2M15 3h2'],hray:['Ray','M5 10h13M2 10a1.5 1.5 0 103 0a1.5 1.5 0 10-3 0'],fib:['Fib','M3 4h14M3 8h14M3 12h14M3 16h14'],
-long:['Long','M3 16h14M10 13V3M6 7l4-4 4 4'],short:['Short','M3 4h14M10 7v10M6 13l4 4 4-4'],range:['Ukur','M4 3h12M4 17h12M10 3v14M7 6l3-3 3 3M7 14l3 3 3-3'],rect:['Kotak','M3 5h14v10H3z'],
-path:['Path','M2 16l5-7 4 4 6-9M13 4h4v4'],brush:['Kuas','M3 17c4 0 2-4 5-5l8-9 2 2-9 8c-1 3-2 4-6 4']};
+const TOOLS={trend:['Trendline','M4 16L16 4M3 17h2M15 3h2'],hray:['Ray','M5 10h13M2 10a1.5 1.5 0 103 0a1.5 1.5 0 10-3 0'],fib:['Fib','M3 4h14M3 8h14M3 12h14M3 16h14'],
+long:['Long','M3 16h14M10 13V3M6 7l4-4 4 4'],short:['Short','M3 4h14M10 7v10M6 13l4 4 4-4'],range:['Measure','M4 3h12M4 17h12M10 3v14M7 6l3-3 3 3M7 14l3 3 3-3'],rect:['Rectangle','M3 5h14v10H3z'],
+path:['Path','M2 16l5-7 4 4 6-9M13 4h4v4'],brush:['Brush','M3 17c4 0 2-4 5-5l8-9 2 2-9 8c-1 3-2 4-6 4']};
 let tool='cursor',drag=null,api=null;
 const redraw=()=>api&&api.requestUpdate();
 const add=(html,title,fn,data)=>{const b=document.createElement('button');b.innerHTML=html;b.title=title;b.onclick=fn;Object.assign(b.dataset,data);nav.append(b);return b};
@@ -354,9 +354,9 @@ const sep=()=>nav.append(document.createElement('hr'));
 for(const[k,[t,d]]of Object.entries(TOOLS))add(ico(d),t,()=>pick(tool===k?'cursor':k),{k});
 const COLOR='#c4a6ff';
 add(ico('M3 4h14l-5 6v6l-4-2v-4z'),'Screener',()=>openScr());
-add(ico('M5 2h10v16H5zM7 5h6v3H7zM7 11h1M12 11h1M7 15h1M12 15h1'),'Kalkulator',()=>{const c=$('#calc');c.hidden=!c.hidden;fill()});
+add(ico('M5 2h10v16H5zM7 5h6v3H7zM7 11h1M12 11h1M7 15h1M12 15h1'),'Calculator',()=>{const c=$('#calc');c.hidden=!c.hidden;fill()});
 add(ico('M7 5L3 9l4 4M3 9h9a4 4 0 010 8H9'),'Undo',()=>{shapes.pop();sel=null;showEdit();save()});
-const clr=add(ico('M4 6h12M8 6V4h4v2M6 6l1 11h6l1-11'),'Hapus semua (klik 2x)',()=>{if(clr.classList.contains('on')){shapes=[];sel=null;showEdit();save();clr.classList.remove('on')}else{clr.classList.add('on');setTimeout(()=>clr.classList.remove('on'),2500)}});
+const clr=add(ico('M4 6h12M8 6V4h4v2M6 6l1 11h6l1-11'),'Delete all (click twice)',()=>{if(clr.classList.contains('on')){shapes=[];sel=null;showEdit();save();clr.classList.remove('on')}else{clr.classList.add('on');setTimeout(()=>clr.classList.remove('on'),2500)}});
 const favs=Object.keys(TOOLS);
 const fav=$('#fav');
 function drawFav(){fav.replaceChildren();fav.hidden=!favs.length;
@@ -392,7 +392,7 @@ const isPos=s=>s.type==='long'||s.type==='short';
 const handles=s=>s.type==='brush'?[]:isPos(s)?[...s.pts,{t:s.pts[1].t,p:s.pts[0].p}]:s.pts;
 function showEdit(){const box=$('#edit');box.replaceChildren();
   box.hidden=!sel||!(isPos(sel)||sel.type==='hray');if(box.hidden)return;
-  const names=isPos(sel)?['Entry','Target','Stop']:['Harga'];
+  const names=isPos(sel)?['Entry','Target','Stop']:['Price'];
   names.forEach((n,i)=>{const l=document.createElement('label'),inp=document.createElement('input');
     inp.type='number';inp.step='any';inp.value=+sel.pts[i].p.toFixed(candles.options().priceFormat.precision);
     inp.oninput=()=>{const v=parseFloat(inp.value);if(v>0){sel.pts[i].p=v;save()}};l.append(n,inp);box.append(l)})}
@@ -501,7 +501,7 @@ candles.attachPrimitive({attached:p=>api=p,detached:()=>api=null,paneViews:()=>[
 /* ---------- kalkulator ukuran posisi ---------- */
 const F={};let money={modal:1000,risiko:1};
 try{Object.assign(money,JSON.parse(localStorage.getItem('money')))}catch{}
-for(const[k,n]of[['modal','Modal'],['risiko','Risiko %'],['entry','Entry'],['stop','Stop'],['lev','Leverage']]){
+for(const[k,n]of[['modal','Capital'],['risiko','Risk %'],['entry','Entry'],['stop','Stop'],['lev','Leverage']]){
   const l=document.createElement('label'),i=document.createElement('input');i.type='number';i.step='any';
   i.value=money[k]??(k==='lev'?5:'');i.oninput=()=>{if(k==='modal'||k==='risiko'||k==='lev'){money[k]=i.value;try{localStorage.setItem('money',JSON.stringify(money))}catch{}}hitung()};
   F[k]=i;l.append(n,i);$('#calc').append(l)}
@@ -510,11 +510,11 @@ const out=document.createElement('output');$('#calc').append(out);
 function fill(){if(sel&&isPos(sel)){const d=candles.options().priceFormat.precision;
   for(const[k,j]of[['entry',0],['stop',2]])if(document.activeElement!==F[k])F[k].value=+sel.pts[j].p.toFixed(d)}hitung()}
 function hitung(){const m=+F.modal.value,r=+F.risiko.value,e=+F.entry.value,st=+F.stop.value,lev=+F.lev.value||1;
-  if(!(m>0&&r>0&&e>0&&st>0&&e!==st)){out.textContent='Pilih Long/Short, atau isi entry dan stop.';return}
+  if(!(m>0&&r>0&&e>0&&st>0&&e!==st)){out.textContent='Select a Long/Short tool, or enter entry and stop.';return}
   const rugi=m*r/100,qty=rugi/Math.abs(e-st),nilai=qty*e,f=v=>v.toLocaleString('en-US',{maximumSignificantDigits:5});
-  out.textContent=(e>st?'LONG':'SHORT')+'\nUkuran: '+(cur.x==='idx'?f(Math.floor(qty/100))+' lot':f(qty)+' '+cur.name.replace(/(PERP|USDT|USDC|USD)$/,''))+
-    '\nNilai posisi: '+f(nilai)+'\nMargin: '+f(nilai/lev)+'\nRugi kalau kena stop: '+f(rugi)+
-    (nilai/lev>m?'\n⚠ Margin melebihi modal':'')+(Math.abs(e-st)/e>.8/lev?'\n⚠ Stop dekat/lewat harga likuidasi':'')}
+  out.textContent=(e>st?'LONG':'SHORT')+'\nSize: '+(cur.x==='idx'?f(Math.floor(qty/100))+' lots':f(qty)+' '+cur.name.replace(/(PERP|USDT|USDC|USD)$/,''))+
+    '\nPosition value: '+f(nilai)+'\nMargin: '+f(nilai/lev)+'\nLoss if stopped: '+f(rugi)+
+    (nilai/lev>m?'\n⚠ Margin exceeds capital':'')+(Math.abs(e-st)/e>.8/lev?'\n⚠ Stop is near or past liquidation price':'')}
 setInterval(()=>{if(!$('#calc').hidden)fill()},500);
 /* ---------- hitung mundur candle ---------- */
 setInterval(()=>{const el=$('#cd'),b=bars.at(-1),tf=cur.tf;el.textContent='';if(!b||cur.x==='idx')return;
@@ -535,16 +535,18 @@ async function daily(p,h4){const now=Date.now(),n=h4?120:40,from=now-n*(h4?144e5
   return((await getJSON(`${B}candles?market_id=${ltIds[p.sym]}&resolution=${iv}&start_timestamp=${from}&end_timestamp=${now}&count_back=${n}`)).c||[]).map(lc).sort((a,b)=>a.time-b.time)}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function retry(p,h4){for(const w of[3000,8000,20000,0]){try{return await daily(p,h4)}catch(e){if(!w)throw e;await sleep(w)}}}
+let sgen=0;
 async function runScan(){if(scan.busy||pen.busy||(Date.now()-scan.t<36e5&&scan.t))return;
-  const list=universe();if(!list.length)return;scan={t:0,data:[],done:0,total:list.length,fail:0,busy:true,btc:null};
+  const g=sgen,list=universe();if(!list.length)return;scan={t:0,data:[],done:0,total:list.length,fail:0,busy:true,btc:null};
   const today=Math.floor(Date.now()/864e5)*86400,closed=b=>b.filter(x=>x.time<today);
-  try{const b=closed(await daily({x:'bybit',cat:'linear',sym:'BTCUSDT'}));scan.btc=b}catch{}
-  await Promise.all([['bybit',80],['hl',1500],['lighter',1600]].map(async([x,wait])=>{for(const u of list.filter(u=>u.main.x===x)){
-    try{const d=closed(await retry(u.main));if(d.length>=21){const w=d.slice(-20),p=u.main.price;
+  try{const b=closed(await daily({x:'bybit',cat:'linear',sym:'BTCUSDT'}));if(g===sgen)scan.btc=b}catch{}
+  await Promise.all([['bybit',80],['hl',1500],['lighter',1600]].map(async([x,wait])=>{for(const u of list.filter(u=>u.main.x===x)){if(g!==sgen)return;
+    try{const d=closed(await retry(u.main));if(g===sgen&&d.length>=21){const w=d.slice(-20),p=u.main.price;
         scan.data.push({p:u.main,p0:p,vr:u.main.vol/(w.reduce((t,c)=>t+c.volume*c.close,0)/20),hi:Math.max(...w.map(c=>c.high)),lo:Math.min(...w.map(c=>c.low)),r7:(p/d.at(-7).close-1)*100})}}
-    catch{scan.fail++}
+    catch{if(g===sgen)scan.fail++}
+    if(g!==sgen)return;
     scan.done++;if(!$('#scr').hidden&&tab!=='fund')draw();await sleep(wait)}}));
-  scan.busy=false;scan.t=Date.now();if(!$('#scr').hidden)draw()}
+  if(g!==sgen)return;scan.busy=false;scan.t=Date.now();if(!$('#scr').hidden)draw()}
 // pennant: tiang naik tajam, lalu high makin rendah dan low makin tinggi
 function fit(a){const n=a.length,mx=(n-1)/2,my=a.reduce((t,v)=>t+v,0)/n;let u=0,v=0;a.forEach((y,i)=>{u+=(i-mx)*(y-my);v+=(i-mx)**2});
   const m=u/v,c=my-m*mx,sd=Math.sqrt(a.reduce((t,y,i)=>t+(y-m*i-c)**2,0)/n);return{m,c,sd}}
@@ -556,17 +558,18 @@ function pennant(d,price){const n=d.length;if(n<60)return null;let pk=n-60;for(l
   const avg=a=>a.reduce((t,c)=>t+c.volume,0)/a.length,cv=avg(cons);if(cv>=avg(before))return null;
   const up=i=>H.m*i+H.c+H.sd,dn=i=>L.m*i+L.c-L.sd,last=d[n-1],i=len-1,line=up(i+1);
   if(price<dn(i+1)||line<=dn(i+1))return null;const gap=(price/line-1)*100;
-  const st=last.close>up(i)&&last.volume>cv*1.5&&price>line?'Tembus':gap>=-3&&gap<=0?'Siap':gap<0?'Terbentuk':null;
+  const st=last.close>up(i)&&last.volume>cv*1.5&&price>line?'Breakout':gap>=-3&&gap<=0?'Ready':gap<0?'Forming':null;
   return st&&{st,pole,gap}}
 let pen={t:0,data:[],done:0,total:0,fail:0,busy:false};
 async function runPen(){if(pen.busy||scan.busy||(Date.now()-pen.t<36e5&&pen.t))return;
-  const list=universe(500).filter(u=>u.v[0].vol>=1e5);if(!list.length)return;pen={t:0,data:[],done:0,total:list.length,fail:0,busy:true};
+  const g=sgen,list=universe(500).filter(u=>u.v[0].vol>=1e5);if(!list.length)return;pen={t:0,data:[],done:0,total:list.length,fail:0,busy:true};
   const now=Date.now()/1000;
-  await Promise.all([['bybit',80],['hl',1500],['lighter',1600]].map(async([x,wait])=>{for(const u of list.filter(u=>u.main.x===x)){
-    try{const d=(await retry(u.main,true)).filter(c=>c.time+14400<=now),r=pennant(d,u.main.price);if(r)pen.data.push({p:u.main,...r})}
-    catch{pen.fail++}
+  await Promise.all([['bybit',80],['hl',1500],['lighter',1600]].map(async([x,wait])=>{for(const u of list.filter(u=>u.main.x===x)){if(g!==sgen)return;
+    try{const d=(await retry(u.main,true)).filter(c=>c.time+14400<=now),r=pennant(d,u.main.price);if(r&&g===sgen)pen.data.push({p:u.main,...r})}
+    catch{if(g===sgen)pen.fail++}
+    if(g!==sgen)return;
     pen.done++;if(!$('#scr').hidden&&tab==='brk')draw();await sleep(wait)}}));
-  pen.busy=false;pen.t=Date.now();if(!$('#scr').hidden)draw()}
+  if(g!==sgen)return;pen.busy=false;pen.t=Date.now();if(!$('#scr').hidden)draw()}
 const scanTab=()=>tab==='brk'?runPen():runScan();
 const sign=(v,d=2)=>(v>0?'+':'')+v.toFixed(d)+'%',tone=(v,t)=>`<span class="${v>=0?'up':'down'}">${t}</span>`;
 const fund=p=>num(p.fr)?tone(p.fr,sign(p.fr,4)):'–';
@@ -574,35 +577,38 @@ function srow(p,cells,tf){const b=document.createElement('button');b.innerHTML=`
   b.querySelector('.t').textContent=keyOf(p);b.onclick=()=>{Object.assign(cur,p);if(tf)cur.tf=tf;$('#scr').hidden=true;load()};b.querySelector('span').prepend(star(p));$('#rows').append(b)}
 const head=c=>{const b=document.createElement('button');b.className='h';b.innerHTML=c.map(v=>`<span>${v}</span>`).join('');$('#rows').append(b)};
 function draw(){for(const b of $('#tabs').children)b.classList.toggle('on',b.dataset.t===tab);const top=$('#rows').scrollTop;$('#rows').replaceChildren();
-  const prog=scan.busy?`Memindai ${scan.done}/${scan.total}… `:scan.fail?`${scan.fail} koin gagal dimuat. `:'',note=t=>$('#snote').textContent=t;
-  if(tab==='fund'){note('Funding disetarakan per 8 jam: 12 paling negatif lalu 12 paling positif. Hanya koin yang ada di minimal 2 bursa (volume $100K+). Tanda – berarti tidak ada datanya di bursa itu. Belum dipotong fee.');
-    head(['Koin','Bybit','HL','Lighter','Selisih']);
+  const prog=scan.busy?`Scanning ${scan.done}/${scan.total}… `:scan.fail?`${scan.fail} coins failed to load. `:'',note=t=>$('#snote').textContent=t;
+  if(tab==='fund'){note('Funding normalized to 8h: 12 most negative, then 12 most positive. Only coins on at least 2 exchanges ($100K+ volume). A – means no data on that exchange. Fees not included.');
+    head(['Coin','Bybit','HL','Lighter','Spread']);
     (snap||universe()).map(u=>{const at={};for(const p of u.v)if(num(p.fr)&&!at[p.x])at[p.x]=p;const a=Object.values(at).filter(p=>p.vol>=1e5);if(u.v[0].vol<1e6||a.length<2)return null;
       const f=a.map(p=>p.fr),gap=a.length>1?Math.max(...f)-Math.min(...f):0,ext=a.reduce((m,p)=>Math.abs(p.fr)>Math.abs(m.fr)?p:m);
       return{at,gap,ext}}).filter(Boolean).sort((a,b)=>a.ext.fr-b.ext.fr)
      .filter((r,i,a)=>(i<12&&r.ext.fr<0)||(i>=a.length-12&&r.ext.fr>0))
      .forEach(r=>srow(r.ext,[...['bybit','hl','lighter'].map(x=>r.at[x]?tone(r.at[x].fr,sign(r.at[x].fr,4)):'–'),r.gap?r.gap.toFixed(4)+'%':'–']));
-  }else if(tab==='vol'){note(prog+'Volume 24 jam dibanding rata-rata 20 hari. Hanya yang 1,5× ke atas.');head(['Koin','Volume','24H','7 hari','Funding 8j']);
+  }else if(tab==='vol'){note(prog+'24h volume vs 20-day average. Only 1.5× and above.');head(['Coin','Volume','24H','7D','8h Funding']);
     scan.data.filter(r=>r.vr>=1.5).sort((a,b)=>b.vr-a.vr).slice(0,25).forEach(r=>srow(r.p,[r.vr.toFixed(1)+'×',tone(r.p.chg,sign(r.p.chg)),tone(r.r7,sign(r.r7)),fund(r.p)]));
   }else if(tab==='rs'){const bt=scan.btc&&scan.data.length?(pairs.find(p=>p.sym==='BTCUSDT'&&p.x==='bybit')?.price/scan.btc.at(-7).close-1)*100:NaN;
-    note(prog+'Selisih return 7 hari terhadap BTC'+(num(bt)?' (BTC '+sign(bt)+')':'')+'. Atas: 12 terkuat. Bawah: 12 terlemah.');head(['Koin','vs BTC','7 hari','Volume','Funding 8j']);
+    note(prog+'7-day return relative to BTC'+(num(bt)?' (BTC '+sign(bt)+')':'')+'. Top: 12 strongest. Bottom: 12 weakest.');head(['Coin','vs BTC','7D','Volume','8h Funding']);
     if(num(bt)){const a=scan.data.filter(r=>keyOf(r.p)!=='BTC').sort((x,y)=>y.r7-x.r7);
       (a.length>24?[...a.slice(0,12),...a.slice(-12)]:a).forEach(r=>srow(r.p,[tone(r.r7-bt,sign(r.r7-bt)),sign(r.r7),r.vr.toFixed(1)+'×',fund(r.p)]))}
-  }else{note((pen.busy?`Memindai ${pen.done}/${pen.total}… `:pen.fail?pen.fail+' koin gagal dimuat. ':'')+'Sampai 500 koin (volume $100K+). Candle 4 jam: naik 30%+, lalu segitiga menyempit. Tembus = sudah close di atas garis. Siap = maksimal 3% di bawahnya.');
-    head(['Koin','Status','Tiang','Ke garis','Funding 8j']);const rank={Tembus:0,Siap:1,Terbentuk:2};
+  }else{note((pen.busy?`Scanning ${pen.done}/${pen.total}… `:pen.fail?pen.fail+' coins failed to load. ':'')+'Up to 500 coins ($100K+ volume). 4h candles: a 30%+ rise, then a narrowing triangle. Breakout = closed above the line. Ready = within 3% below it.');
+    head(['Coin','Status','Pole','To line','8h Funding']);const rank={Breakout:0,Ready:1,Forming:2};
     pen.data.slice().sort((a,b)=>rank[a.st]-rank[b.st]||a.gap-b.gap).forEach(r=>srow(r.p,[r.st,'+'+r.pole.toFixed(0)+'%',sign(r.gap),fund(r.p)],'4h'))}
-  if($('#rows').children.length<2&&!(tab==='brk'?pen:scan).busy&&pairs.length)$('#rows').append('Tidak ada yang lolos saat ini.');
+  if($('#rows').children.length<2&&!(tab==='brk'?pen:scan).busy&&pairs.length)$('#rows').append('No matches right now.');
   const st=tab==='brk'?pen:scan,at=tab==='fund'?snapT:st.t;
-  if(at)$('#snote').textContent+=' Diperbarui '+new Date(at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})+'.';
-  $('#upd').disabled=tab==='fund'?fundBusy:scan.busy||pen.busy;
-  if(!pairs.length)note('Menunggu daftar pair…');$('#rows').scrollTop=top}
+  if(at)$('#snote').textContent+=' Updated '+new Date(at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+'.';
+  $('#upd').disabled=tab==='fund'&&fundBusy;
+  if(!pairs.length)note('Waiting for pair list…');$('#rows').scrollTop=top}
 for(const[t,n]of[['fund','Funding'],['vol','Volume'],['rs','vs BTC'],['brk','Pennant']]){const b=document.createElement('button');b.textContent=n;b.dataset.t=t;b.onclick=()=>{tab=t;$('#rows').scrollTop=0;draw();if(t!=='fund')scanTab()};$('#tabs').append(b)}
 let snap=null,snapT=0,fundBusy=false;
 async function updFund(){if(fundBusy)return;fundBusy=true;draw();await refresh();
   if(pairs.length){snap=universe();snapT=Date.now()}fundBusy=false;if(!$('#scr').hidden)draw()}
 function fresh(){if(tab==='fund'){if(Date.now()-snapT>=36e5)updFund()}else scanTab()}
-{const b=document.createElement('button');b.id='upd';b.textContent='⟳';b.title='Update sekarang';
-  b.onclick=()=>{if(tab==='fund')return updFund();(tab==='brk'?pen:scan).t=0;refresh();scanTab();draw()};$('#tabs').append(b)}
+{const b=document.createElement('button');b.id='upd';b.textContent='⟳';b.title='Update now';
+  b.onclick=async()=>{for(const k in memo)delete memo[k];capsAt=0;
+    if(tab==='fund'){fundBusy=false;return updFund()}
+    sgen++;scan.busy=pen.busy=false;(tab==='brk'?pen:scan).t=0;$('#snote').textContent='Fetching latest data…';
+    await refresh();scanTab();draw()};$('#tabs').append(b)}
 function openScr(){const el=$('#scr');el.hidden=!el.hidden;if(!el.hidden){draw();fresh();draw()}}
 // otomatis 1 jam sekali untuk yang sudah pernah dimuat
 setInterval(()=>{if(document.hidden)return;const old=t=>t&&Date.now()-t>=36e5;
