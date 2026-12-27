@@ -459,7 +459,8 @@ const pct=(a,b)=>((b/a-1)*100).toFixed(2)+'%';
 const label=(t,x,y)=>{g.fillStyle='#e6edf3';g.fillText(t,x+4,y-4)};
 function paint(s,W){
   const P=s.pts.map(xy),[a,b,c]=P,q=s.pts,info=s===sel||s===hov||s===draft;
-  g.globalAlpha=info?.8:.55; // samar; sedikit lebih jelas saat disorot/dipilihg.strokeStyle=s.color;g.lineWidth=s.type==='brush'?2.5:1.5;
+  g.globalAlpha=info?.8:.55; // samar; sedikit lebih jelas saat disorot/dipilih
+  g.strokeStyle=s.color;g.lineWidth=s.type==='brush'?2.5:1.5;
   if(s.type==='hray'){stroke([a,[W,a[1]]]);label(q[0].p.toFixed(candles.options().priceFormat.precision),a[0],a[1])}
   else if(s.type==='rect'){box(a,b,s.color+'33')}
   else if(s.type==='fib'){const x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),at=r=>q[1].p+(q[0].p-q[1].p)*r,Y=r=>candles.priceToCoordinate(at(r)),d=candles.options().priceFormat.precision;
