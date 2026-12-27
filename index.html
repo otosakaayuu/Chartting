@@ -241,7 +241,7 @@ const SOURCES={
    const fr=new Map(f.funding_rates.filter(r=>r.exchange==='lighter').map(r=>[r.symbol,r.rate*100]));
    return d.order_book_details.filter(i=>i.status==='active').map(i=>({...item('lighter','perp',i.symbol),price:+i.last_trade_price,chg:+i.daily_price_change,vol:+i.daily_quote_token_volume,
      fr:fr.get(i.symbol),oi:i.open_interest*i.last_trade_price||undefined}))},
- 'ID Stocks':async()=>(await idxGet('list.json')).map(i=>(WEB[i.code]=i.web,{...item('idx','stock',i.code),price:i.close,chg:i.chg,vol:i.volume,mcap:i.mcap}))};
+ 'ID Stocks':async()=>(await idxGet('list.json')).map(i=>(WEB[i.code]=i.web,{...item('idx','stock',i.code),price:i.close,chg:i.chg,vol:i.code==='IHSG'?undefined:i.adtv??i.value,mcap:i.mcap}))};
 const TOP=['BTCUSDT','BTC','ETHUSDT','ETH'],rank=p=>(TOP.indexOf(p.name)+1)||99;
 let found=[],shown=0,only='';
 for(const[x,n]of Object.entries(EX)){const b=document.createElement('button');b.textContent=n;if(x==='idx')b.className='sid';
@@ -271,6 +271,7 @@ function showList(keep){const q=$('#q').value.trim().toUpperCase(),l=$('#list'),
   const val=p=>num(p[sortKey])?p[sortKey]:-Infinity;
   found=match.sort((a,b)=>sortKey==='name'?dir*a.name.localeCompare(b.name):dir*(val(a)-val(b)));
   $('#q').placeholder='Search '+pairs.filter(p=>only==='watch'?watch.has(wkey(p)):only?p.x===only:p.x!=='idx').length+' pairs';
+  $('#head').children[3].dataset.t=idxView?'Value (Rp)':'Volume';
   for(const h of $('#head').children)h.textContent=h.dataset.t+(h.dataset.s===sortKey?(dir<0?' ▼':' ▲'):'');
   l.replaceChildren();shown=0;more();if(keep===true){while(shown<n&&shown<found.length)more();l.scrollTop=top}else l.scrollTop=0}
 for(const[k,t]of[['name','Name'],['price','Price'],['chg','24H %'],['vol','Volume'],['fr','8H Fund'],['oi','OI']]){const h=document.createElement('button');h.dataset.s=k;h.dataset.t=t;
