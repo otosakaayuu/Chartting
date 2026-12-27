@@ -59,6 +59,14 @@ nav button{position:relative}
 #head{padding-left:104px;color:#8592a0}#head button{text-align:right;padding:2px 6px}#head button:first-child{text-align:left}
 #list button.row{flex:none}.nm{display:flex;gap:8px;align-items:center;text-align:left;min-width:0;overflow:hidden}.nm small{display:block;color:#8592a0}
 .up{color:#2fbf8f}.down{color:#9013d6}
+#indbtn{position:absolute;left:8px;top:44px;z-index:4;background:#151b22;border-color:#2b343f;padding:3px 8px;font-size:11px}
+#ind{position:absolute;left:8px;top:70px;z-index:5;width:190px;background:#10151b;border:1px solid #2b343f;border-radius:6px;padding:4px;display:flex;flex-direction:column;font-size:11px}
+#ind[hidden]{display:none}#ind button{text-align:left;padding:4px 6px}#ind small{color:#8592a0;padding:4px 6px;line-height:1.5}
+nav button[title="Kalkulator"]{margin-top:18px}
+#cd{color:#c4a6ff;font-variant-numeric:tabular-nums}
+#calc{position:absolute;left:8px;bottom:56px;z-index:6;width:240px;background:#10151b;border:1px solid #2b343f;border-radius:6px;padding:8px;display:grid;gap:5px}
+#calc[hidden]{display:none}#calc label{display:flex;justify-content:space-between;align-items:center;gap:8px}#calc input{width:120px;padding:4px}
+#calc output{white-space:pre-line;line-height:1.6;border-top:1px solid #232b34;padding-top:5px}
 </style>
 </head>
 <body>
@@ -66,8 +74,10 @@ nav button{position:relative}
 <div id="main">
   <div id="fav" hidden></div>
   <div id="ctx" hidden><button>Delete</button></div>
+  <button id="indbtn">Indicators ▾</button><div id="ind" hidden></div>
+  <div id="calc" hidden></div>
   <div id="wrap"><div id="chart"></div></div>
-  <div id="top"><button id="pair"></button><div id="tfs"></div><span id="status"></span></div>
+  <div id="top"><button id="pair"></button><div id="tfs"></div><span id="cd" title="Sisa waktu candle"></span><span id="status"></span></div>
   <a id="attr" href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™ © TradingView, Inc.</a><div id="edit" hidden></div>
   <div id="picker" hidden><input id="q" placeholder="Cari pair, mis. BTC" autocomplete="off"><div id="head"></div><div id="body"><div id="exf"></div><div id="list"></div></div></div>
 </div>
@@ -78,11 +88,11 @@ const chart=LightweightCharts.createChart($('#chart'),{autoSize:true,
   layout:{attributionLogo:false,background:{color:'#000000'},textColor:'#8592a0',fontFamily:'IBM Plex Mono'},
   grid:{vertLines:{color:'#111111'},horzLines:{color:'#111111'}},
   timeScale:{timeVisible:true},crosshair:{mode:0},kineticScroll:{mouse:true,touch:true}});
-const candles=chart.addCandlestickSeries({upColor:'#777777',downColor:'#3d0a5c',borderVisible:true,borderUpColor:'#ffffff',borderDownColor:'#9013d6',wickUpColor:'#ffffff',wickDownColor:'#9013d6'});
+const candles=chart.addCandlestickSeries({upColor:'#e9e3f7',downColor:'#6d28a8',borderVisible:true,borderUpColor:'#ffffff',borderDownColor:'#a855f7',wickUpColor:'#e9e3f7',wickDownColor:'#a855f7'});
 const vol=chart.addHistogramSeries({priceScaleId:'v',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});
 chart.priceScale('v').applyOptions({scaleMargins:{top:.82,bottom:0}});
 const line=c=>chart.addLineSeries({color:c,lineWidth:1,priceLineVisible:false,lastValueVisible:false});
-const emas=[[20,line('#e0b341')],[50,line('#5b9bd5')]];
+const emas=[[20,line('#f0abfc')],[50,line('#818cf8')]];
 
 /* ---------- data ---------- */
 const SEC={'1m':60,'5m':300,'15m':900,'1h':3600,'4h':14400,'1d':86400,'7D':604800,'1w':604800,'1M':2592000,'3M':7776000,'6M':15552000,'1Y':31536000};
@@ -125,7 +135,7 @@ const ADAPTERS={
 let lastTick=0;
 setInterval(()=>{if(lastTick&&ws&&ws.readyState===1){const d=Math.round((Date.now()-lastTick)/1000);$('#status').textContent=(d<15?'● Live · ':'○ Idle · ')+d+'s ago'}},1000);
 let bars=[],ws,gen=0,timer,shapes=[],key,draft=null;
-const volBar=b=>({time:b.time,value:b.volume,color:b.close>=b.open?'#ffffff44':'#9013d655'});
+const volBar=b=>({time:b.time,value:b.volume,color:b.close>=b.open?'#e9e3f733':'#a855f74d'});
 const emaVal=(i,n,v)=>i?v[i-1]+(bars[i].close-v[i-1])*2/(n+1):bars[0].close;
 function drawEMA(){for(const e of emas){const v=e[2]=[];bars.forEach((b,i)=>v.push(emaVal(i,e[0],v)));e[1].setData(bars.map((b,i)=>({time:b.time,value:v[i]})))}}
 let pending=new Map();
@@ -136,11 +146,55 @@ function glide(b){cancelAnimationFrame(tw);const my=gen,from=seen&&seen.time===b
   const step=now=>{if(my!==gen||bars.at(-1)!==b)return;const k=Math.min(1,(now-t0)/220),close=from+(b.close-from)*(1-(1-k)**3);
     seen={time:b.time,close};candles.update({...b,close});if(k<1)tw=requestAnimationFrame(step)};
   step(t0)}
+/* ---------- indikator: Volume, EMA, RSI 14, Bollinger 20/2 ---------- */
+const soft=(color,o)=>chart.addLineSeries({color,lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,...o});
+const bbs=['#c4a6ff99','#c4a6ff55','#c4a6ff99'].map(c=>soft(c));
+const rsiS=soft('#d8b4fe',{priceScaleId:'rsi',autoscaleInfoProvider:()=>({priceRange:{minValue:0,maxValue:100}})});
+for(const p of[70,30])rsiS.createPriceLine({price:p,color:'#a855f755',lineStyle:2,axisLabelVisible:false});
+let on={vol:true,ema:true,rsi:true,bb:true},I={rsi:[],bb:[],atr:[]},lastT=0,stat='';
+try{Object.assign(on,JSON.parse(localStorage.getItem('ind')))}catch{}
+function calc(){const rsi=[],bb=[],atr=[];let up=0,dn=0,a=0;
+  bars.forEach((b,i)=>{const pc=i?bars[i-1].close:b.close,ch=b.close-pc,k=Math.min(Math.max(i,1),14);
+    up+=(Math.max(ch,0)-up)/k;dn+=(Math.max(-ch,0)-dn)/k;rsi.push(i<14?null:dn?100-100/(1+up/dn):100);
+    a+=(Math.max(b.high-b.low,Math.abs(b.high-pc),Math.abs(b.low-pc))-a)/Math.min(i+1,14);atr.push(a);
+    if(i<19)return bb.push(null);const w=bars.slice(i-19,i+1),m=w.reduce((t,x)=>t+x.close,0)/20,sd=Math.sqrt(w.reduce((t,x)=>t+(x.close-m)**2,0)/20);
+    bb.push([m+2*sd,m,m-2*sd])});
+  I={rsi,bb,atr}}
+// sinyal hanya dari candle yang sudah close, jadi tidak berubah lagi
+function signals(){const out=[],e20=emas[0][2],e50=emas[1][2],{rsi,bb,atr}=I,last={};let win=0,done=0;
+  for(let i=50;i<bars.length-1;i++){const b=bars[i],p=bars[i-1],r=rsi[i],pr=rsi[i-1];
+    for(const d of[1,-1]){const up=d>0,band=up?2:0;
+      const trend=up?e20[i]>e50[i]&&e50[i]>e50[i-3]:e20[i]<e50[i]&&e50[i]<e50[i-3];
+      const pull=trend&&(up?b.low<=e20[i]&&b.close>e20[i]&&r>45&&r<68:b.high>=e20[i]&&b.close<e20[i]&&r<55&&r>32);
+      const rev=(up?p.low<bb[i-1][2]&&b.close>bb[i][band]&&pr<35:p.high>bb[i-1][0]&&b.close<bb[i][band]&&pr>65);
+      if(!(pull||rev)||(b.close-b.open)*d<=0||(r-pr)*d<=0||i-(last[d]??-9)<5)continue;
+      last[d]=i;out.push({time:b.time,position:up?'belowBar':'aboveBar',shape:up?'arrowUp':'arrowDown',color:up?'#ffffff':'#c084fc',text:up?'L':'S'});
+      const tp=b.close+d*1.5*atr[i],sl=b.close-d*atr[i];
+      for(let j=i+1;j<bars.length-1;j++){const k=bars[j];if(up?k.low<=sl:k.high>=sl){done++;break}if(up?k.high>=tp:k.low<=tp){win++;done++;break}}}}
+  stat=done?`${done} sinyal selesai, ${Math.round(win/done*100)}% kena target 1,5R sebelum stop (tanpa fee; impas 40%)`:'Belum ada sinyal selesai';
+  return out}
+const pts=f=>bars.map((b,i)=>{const v=f(i);return v==null?{time:b.time}:{time:b.time,value:v}});
+function mark(){lastT=bars.at(-1)?.time||0;const show=on.rsi&&on.bb;candles.setMarkers(show?signals():[]);drawMenu()}
+function drawInd(){calc();bbs.forEach((s,j)=>s.setData(pts(i=>I.bb[i]?.[j])));rsiS.setData(pts(i=>I.rsi[i]));mark()}
+function tickInd(){calc();const i=bars.length-1,t=bars[i].time;
+  bbs.forEach((s,j)=>I.bb[i]&&s.update({time:t,value:I.bb[i][j]}));if(I.rsi[i]!=null)rsiS.update({time:t,value:I.rsi[i]});if(t!==lastT)mark()}
+function applyInd(){vol.applyOptions({visible:on.vol});emas.forEach(e=>e[1].applyOptions({visible:on.ema}));bbs.forEach(s=>s.applyOptions({visible:on.bb}));rsiS.applyOptions({visible:on.rsi});
+  chart.priceScale('right').applyOptions({scaleMargins:{top:.1,bottom:on.rsi?.26:.1}});
+  chart.priceScale('v').applyOptions({scaleMargins:on.rsi?{top:.62,bottom:.22}:{top:.82,bottom:0}});
+  chart.priceScale('rsi').applyOptions({scaleMargins:{top:.8,bottom:.02}});
+  try{localStorage.setItem('ind',JSON.stringify(on))}catch{}mark();redraw()}
+function drawMenu(){const m=$('#ind');m.replaceChildren();
+  const btn=(t,fn)=>{const b=document.createElement('button');b.textContent=t;b.onclick=e=>{e.stopPropagation();fn();applyInd()};m.append(b)};
+  for(const[k,n]of[['vol','Volume'],['ema','EMA 20/50'],['rsi','RSI 14'],['bb','Bollinger 20/2']])btn((on[k]?'✓ ':'+ ')+n,()=>on[k]=!on[k]);
+  for(const[t,v]of[['Tambah semua',true],['Hapus semua',false]])btn(t,()=>{for(const k in on)on[k]=v});
+  const n=document.createElement('small');n.textContent=on.rsi&&on.bb?'Panah L/S: '+stat:'Aktifkan RSI + Bollinger untuk panah sinyal';m.append(n)}
+$('#indbtn').onclick=()=>$('#ind').hidden=!$('#ind').hidden;
+addEventListener('pointerdown',e=>{if(!$('#ind').contains(e.target)&&e.target!==$('#indbtn'))$('#ind').hidden=true},true);
 function flush(){for(let b of pending.values()){
   if(isLong(cur.tf)){raw.set(b.time,b);const k=bucket(b.time,cur.tf);b=agg([...raw.values()].filter(v=>bucket(v.time,cur.tf)===k).sort((m,n)=>m.time-n.time),cur.tf)[0]}const last=bars.at(-1);if(!last||b.time<last.time)continue;
   if(b.time>last.time)candles.update(last);else if(!seen||seen.time!==b.time)seen={time:b.time,close:last.close};
   b.time===last.time?bars[bars.length-1]=b:bars.push(b);const i=bars.length-1;
-  glide(b);vol.update(volBar(b));for(const[n,s,v]of emas){v[i]=emaVal(i,n,v);s.update({time:b.time,value:v[i]})}}
+  glide(b);vol.update(volBar(b));for(const[n,s,v]of emas){v[i]=emaVal(i,n,v);s.update({time:b.time,value:v[i]})}tickInd()}
   pending.clear()}
 let cur={x:'bybit',cat:'linear',sym:'BTCUSDT',name:'BTC',tf:'15m'},pairs=[];
 try{const c=JSON.parse(localStorage.getItem('cur'));if(c&&c.cat!=='spot')Object.assign(cur,c)}catch{}
@@ -239,11 +293,11 @@ async function load(){
   key='draw:'+x+':'+s;draft=null;sel=null;showEdit();
   try{shapes=JSON.parse(localStorage.getItem(key))||[]}catch{shapes=[]}
   shapes=shapes.filter(o=>o.type==='hray'||o.type==='brush'||o.pts.some(p=>p.p!==o.pts[0].p||p.t!==o.pts[0].t));
-  pending.clear();bars=[];candles.setData([]);vol.setData([]);drawEMA();$('#status').textContent='Loading…';
+  pending.clear();bars=[];candles.setData([]);vol.setData([]);drawEMA();drawInd();$('#status').textContent='Loading…';
   try{const btf=baseTf(x,tf);let h=await a.history(s,btf);if(my!==gen)return;if(!h.length)throw Error('data kosong');
     raw=new Map(h.map(b=>[b.time,b]));if(isLong(tf))h=agg(h,tf);bars=h;const p=h.at(-1).close,d=x==='idx'&&s!=='IHSG'?0:p>100?2:p>1?4:p>.01?6:8;
     candles.applyOptions({priceFormat:{type:'price',precision:d,minMove:10**-d}});
-    candles.setData(h);vol.setData(h.map(volBar));drawEMA();chart.priceScale('right').applyOptions({autoScale:true});chart.timeScale().scrollToRealTime();redraw();
+    candles.setData(h);vol.setData(h.map(volBar));drawEMA();drawInd();chart.priceScale('right').applyOptions({autoScale:true});chart.timeScale().scrollToRealTime();redraw();
     connect(my,a,s,btf);
   }catch(e){if(my===gen)$('#status').textContent='Error: '+e.message}
 }
@@ -279,13 +333,14 @@ const at=e=>{const r=wrap.getBoundingClientRect(),[x0,w]=axis(),y=e.clientY-r.to
 const ico=d=>`<svg viewBox="0 0 20 20"><path d="${d}"/></svg>`;
 const TOOLS={trend:['Garis','M4 16L16 4M3 17h2M15 3h2'],hray:['Ray','M5 10h13M2 10a1.5 1.5 0 103 0a1.5 1.5 0 10-3 0'],fib:['Fib','M3 4h14M3 8h14M3 12h14M3 16h14'],
 long:['Long','M3 16h14M10 13V3M6 7l4-4 4 4'],short:['Short','M3 4h14M10 7v10M6 13l4 4 4-4'],range:['Ukur','M4 3h12M4 17h12M10 3v14M7 6l3-3 3 3M7 14l3 3 3-3'],rect:['Kotak','M3 5h14v10H3z'],
-path:['Path','M2 16l5-7 4 4 6-9M13 4h4v4'],brush:['Kuas','M3 17c4 0 2-4 5-5l8-9 2 2-9 8c-1 3-2 4-6 4'],erase:['Hapus satu','M8 16l-5-5 8-8 6 6-7 7h7']};
+path:['Path','M2 16l5-7 4 4 6-9M13 4h4v4'],brush:['Kuas','M3 17c4 0 2-4 5-5l8-9 2 2-9 8c-1 3-2 4-6 4']};
 let tool='cursor',drag=null,api=null;
 const redraw=()=>api&&api.requestUpdate();
 const add=(html,title,fn,data)=>{const b=document.createElement('button');b.innerHTML=html;b.title=title;b.onclick=fn;Object.assign(b.dataset,data);nav.append(b);return b};
 const sep=()=>nav.append(document.createElement('hr'));
 for(const[k,[t,d]]of Object.entries(TOOLS))add(ico(d),t,()=>pick(tool===k?'cursor':k),{k});
-const COLOR='#e0b341';
+const COLOR='#c4a6ff';
+add(ico('M5 2h10v16H5zM7 5h6v3H7zM7 11h1M12 11h1M7 15h1M12 15h1'),'Kalkulator',()=>{const c=$('#calc');c.hidden=!c.hidden;fill()});
 add(ico('M7 5L3 9l4 4M3 9h9a4 4 0 010 8H9'),'Undo',()=>{shapes.pop();sel=null;showEdit();save()});
 const clr=add(ico('M4 6h12M8 6V4h4v2M6 6l1 11h6l1-11'),'Hapus semua (klik 2x)',()=>{if(clr.classList.contains('on')){shapes=[];sel=null;showEdit();save();clr.classList.remove('on')}else{clr.classList.add('on');setTimeout(()=>clr.classList.remove('on'),2500)}});
 const favs=Object.keys(TOOLS);
@@ -314,7 +369,11 @@ function hit(s,x,y){
     return x>=Math.min(...X)-6&&x<=Math.max(...X)+6&&y>=Math.min(...Y)-6&&y<=Math.max(...Y)+6}
   return P.some((p,i)=>i&&segDist(x,y,P[i-1],p)<7);
 }
-let sel=null,release=false;
+let sel=null,release=false,hov=null;
+function inArea(o,x,y){if(o.type!=='fib'&&o.type!=='long'&&o.type!=='short')return false;
+  const X=o.pts.map(v=>xy(v)[0]),Y=o.pts.map(v=>xy(v)[1]);
+  if(o.type==='fib')Y.push(candles.priceToCoordinate(o.pts[1].p+(o.pts[0].p-o.pts[1].p)*-.27));
+  return x>=Math.min(...X)-6&&x<=Math.max(...X)+6&&y>=Math.min(...Y)-8&&y<=Math.max(...Y)+8}
 const isPos=s=>s.type==='long'||s.type==='short';
 const handles=s=>s.type==='brush'?[]:isPos(s)?[...s.pts,{t:s.pts[1].t,p:s.pts[0].p}]:s.pts;
 function showEdit(){const box=$('#edit');box.replaceChildren();
@@ -343,6 +402,8 @@ wrap.addEventListener('pointerdown',e=>{
   draft={type:tool,color:COLOR,pts:[pt,{...pt}]};
 },true);
 addEventListener('pointermove',e=>{
+  if(bars.length&&!drag&&!draft){let h=null;if(wrap.contains(e.target)){const q=at(e);h=[...shapes].reverse().find(o=>inArea(o,q.x,q.y))||null}
+    if(h!==hov){hov=h;redraw()}}
   if(!bars.length||(!drag&&!draft))return;const q=at(e),pt={t:q.t,p:q.p};
   if(drag){const{s,i,orig}=drag;
     if(i<0){const dl=toLogical(q.t)-drag.l,dp=q.p-drag.p;s.pts=orig.map(o=>({t:toTime(toLogical(o.t)+dl),p:o.p+dp}))}
@@ -369,15 +430,25 @@ addEventListener('pointerup',()=>{
   if(made.type!=='brush'){sel=made;showEdit()}
   pick('cursor')
 });
-const ctx=$('#ctx');
+const ctx=$('#ctx');let ctxInd=null;
+function indAt(q){const i=Math.round(chart.timeScale().coordinateToLogical(q.x)),b=bars[i];if(!b)return null;
+  const near=(series,v)=>v!=null&&Math.abs(series.priceToCoordinate(v)-q.y)<7;
+  if(on.rsi&&near(rsiS,I.rsi[i]))return'rsi';
+  if(on.ema&&emas.some(e=>near(e[1],e[2][i])))return'ema';
+  if(on.bb&&I.bb[i]&&I.bb[i].some((v,j)=>near(bbs[j],v)))return'bb';
+  if(on.vol&&q.y>=vol.priceToCoordinate(b.volume)-4&&q.y<=vol.priceToCoordinate(0)+2)return'vol';
+  return null}
 wrap.addEventListener('contextmenu',e=>{
   e.preventDefault();if(!bars.length)return;
   if(draft){draft=null;drag=null;pick('cursor');return}
   const q=at(e),o=[...shapes].reverse().find(v=>handles(v).some(h=>{const[x,y]=xy(h);return Math.hypot(q.x-x,q.y-y)<10})||hit(v,q.x,q.y));
-  ctx.hidden=!o;if(!o)return;
-  drag=null;sel=o;showEdit();pick('cursor');
+  ctxInd=o?null:indAt(q);ctx.hidden=!o&&!ctxInd;if(ctx.hidden)return;
+  drag=null;sel=o||null;showEdit();pick('cursor');
+  ctx.querySelector('button').textContent=o?'Delete':'Delete '+{vol:'Volume',ema:'EMA',rsi:'RSI',bb:'Bollinger'}[ctxInd];
   ctx.style.left=Math.min(q.x,wrap.clientWidth-90)+'px';ctx.style.top=Math.min(q.y,wrap.clientHeight-40)+'px'});
-ctx.querySelector('button').onclick=()=>{shapes=shapes.filter(v=>v!==sel);sel=null;ctx.hidden=true;showEdit();save()};
+ctx.querySelector('button').onclick=()=>{
+  if(ctxInd){on[ctxInd]=false;ctxInd=null;ctx.hidden=true;applyInd();return}
+ shapes=shapes.filter(v=>v!==sel);sel=null;ctx.hidden=true;showEdit();save()};
 addEventListener('pointerdown',e=>{if(!ctx.contains(e.target))ctx.hidden=true},true);
 wrap.addEventListener('dblclick',()=>{if(draft&&draft.type==='path'){finish();pick('cursor')}});
 
@@ -387,31 +458,55 @@ const box=(a,b,c)=>{g.fillStyle=c;g.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1])};
 const pct=(a,b)=>((b/a-1)*100).toFixed(2)+'%';
 const label=(t,x,y)=>{g.fillStyle='#e6edf3';g.fillText(t,x+4,y-4)};
 function paint(s,W){
-  const P=s.pts.map(xy),[a,b,c]=P,q=s.pts;g.strokeStyle=s.color;g.lineWidth=s.type==='brush'?2.5:1.5;
+  const P=s.pts.map(xy),[a,b,c]=P,q=s.pts,info=s===sel||s===hov||s===draft;
+  g.globalAlpha=info?.8:.55; // samar; sedikit lebih jelas saat disorot/dipilihg.strokeStyle=s.color;g.lineWidth=s.type==='brush'?2.5:1.5;
   if(s.type==='hray'){stroke([a,[W,a[1]]]);label(q[0].p.toFixed(candles.options().priceFormat.precision),a[0],a[1])}
   else if(s.type==='rect'){box(a,b,s.color+'33')}
   else if(s.type==='fib'){const x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),at=r=>q[1].p+(q[0].p-q[1].p)*r,Y=r=>candles.priceToCoordinate(at(r)),d=candles.options().priceFormat.precision;
       box([x0,Y(.618)],[x1,Y(.786)],'#9013d633');
       for(const[r,t,col]of[[-.27,'TP 27%','#2fbf8f'],[0,'0','#8592a0'],[.618,'Entry 61.8%','#b44cff'],[.786,'Entry 78.6%','#b44cff'],[1,'1','#8592a0']]){
-        g.strokeStyle=col;stroke([[x0,Y(r)],[x1,Y(r)]]);label(t+'  '+at(r).toFixed(d),x0,Y(r))}}
-  else if(s.type==='range'){box(a,b,s.color+'22');const x=(a[0]+b[0])/2;stroke([[x,a[1]],[x,b[1]]]);
-      const head=(px,py,n)=>stroke([[px-9*Math.cos(n-.5),py-9*Math.sin(n-.5)],[px,py],[px-9*Math.cos(n+.5),py-9*Math.sin(n+.5)]]),ym=(a[1]+b[1])/2;
-      head(x,b[1],b[1]>a[1]?Math.PI/2:-Math.PI/2);stroke([[a[0],ym],[b[0],ym]]);head(b[0],ym,b[0]>a[0]?0:Math.PI);
-      label(`${pct(q[0].p,q[1].p)}  ${Math.round(Math.abs(toLogical(q[1].t)-toLogical(q[0].t)))} bar`,x,Math.min(a[1],b[1]))}
+        g.strokeStyle=col;stroke([[x0,Y(r)],[x1,Y(r)]]);if(info)label(t+'  '+at(r).toFixed(d),x0,Y(r))}}
+  else if(s.type==='range'){box(a,b,'#8592a033');g.strokeStyle='#c5ced8';const x=(a[0]+b[0])/2;stroke([[x,a[1]],[x,b[1]]]);
+      const head=(px,py,n)=>stroke([[px-9*Math.cos(n-.5),py-9*Math.sin(n-.5)],[px,py],[px-9*Math.cos(n+.5),py-9*Math.sin(n+.5)]]);
+      head(x,b[1],b[1]>a[1]?Math.PI/2:-Math.PI/2);
+      label(pct(q[0].p,q[1].p),x,Math.min(a[1],b[1]))}
   else if((s.type==='long'||s.type==='short')&&c){
       box(a,b,'#2fbf8f33');box(a,[b[0],c[1]],'#e5605e33');stroke([a,[b[0],a[1]]]);
       const rr=Math.abs(q[1].p-q[0].p)/Math.abs(q[0].p-q[2].p);
-      label('Target '+pct(q[0].p,q[1].p),a[0],b[1]);label('Stop '+pct(q[0].p,q[2].p),a[0],c[1]);label('RR 1:'+rr.toFixed(2),a[0],a[1])}
+      if(info){label('Target '+pct(q[0].p,q[1].p),a[0],b[1]);label('Stop '+pct(q[0].p,q[2].p),a[0],c[1]);label('RR 1:'+rr.toFixed(2),a[0],a[1])}}
   else if(s.type==='brush'){g.lineCap=g.lineJoin='round';g.beginPath();g.moveTo(...a);for(let i=1;i<P.length-1;i++)g.quadraticCurveTo(...P[i],(P[i][0]+P[i+1][0])/2,(P[i][1]+P[i+1][1])/2);g.lineTo(...P.at(-1));g.stroke()}
   else{stroke(P);if(s.type==='path'&&P.length>1){const e=P.at(-1),f=P.at(-2),n=Math.atan2(e[1]-f[1],e[0]-f[0]);
       stroke([[e[0]-9*Math.cos(n-.5),e[1]-9*Math.sin(n-.5)],e,[e[0]-9*Math.cos(n+.5),e[1]-9*Math.sin(n+.5)]])}}
 }
 const view={renderer:()=>({draw:target=>target.useMediaCoordinateSpace(({context,mediaSize})=>{
   if(!bars.length)return;g=context;g.save();g.font="11px 'IBM Plex Mono'";
-  for(const s of shapes)paint(s,mediaSize.width);if(draft)paint(draft,mediaSize.width);
+  for(const s of shapes)paint(s,mediaSize.width);if(draft)paint(draft,mediaSize.width);g.globalAlpha=1;
   if(sel&&shapes.includes(sel))for(const h of handles(sel)){const[x,y]=xy(h);g.fillStyle='#0c1014';g.strokeStyle='#fff';g.lineWidth=1.5;g.beginPath();g.arc(x,y,5,0,7);g.fill();g.stroke()}g.restore()})})};
 candles.attachPrimitive({attached:p=>api=p,detached:()=>api=null,paneViews:()=>[view]});
-pick('cursor');load();
+/* ---------- kalkulator ukuran posisi ---------- */
+const F={};let money={modal:1000,risiko:1};
+try{Object.assign(money,JSON.parse(localStorage.getItem('money')))}catch{}
+for(const[k,n]of[['modal','Modal'],['risiko','Risiko %'],['entry','Entry'],['stop','Stop'],['lev','Leverage']]){
+  const l=document.createElement('label'),i=document.createElement('input');i.type='number';i.step='any';
+  i.value=money[k]??(k==='lev'?5:'');i.oninput=()=>{if(k==='modal'||k==='risiko'||k==='lev'){money[k]=i.value;try{localStorage.setItem('money',JSON.stringify(money))}catch{}}hitung()};
+  F[k]=i;l.append(n,i);$('#calc').append(l)}
+const out=document.createElement('output');$('#calc').append(out);
+// entry dan stop ikut posisi Long/Short yang dipilih
+function fill(){if(sel&&isPos(sel)){const d=candles.options().priceFormat.precision;
+  for(const[k,j]of[['entry',0],['stop',2]])if(document.activeElement!==F[k])F[k].value=+sel.pts[j].p.toFixed(d)}hitung()}
+function hitung(){const m=+F.modal.value,r=+F.risiko.value,e=+F.entry.value,st=+F.stop.value,lev=+F.lev.value||1;
+  if(!(m>0&&r>0&&e>0&&st>0&&e!==st)){out.textContent='Pilih Long/Short, atau isi entry dan stop.';return}
+  const rugi=m*r/100,qty=rugi/Math.abs(e-st),nilai=qty*e,f=v=>v.toLocaleString('en-US',{maximumSignificantDigits:5});
+  out.textContent=(e>st?'LONG':'SHORT')+'\nUkuran: '+(cur.x==='idx'?f(Math.floor(qty/100))+' lot':f(qty)+' '+cur.name.replace(/(PERP|USDT|USDC|USD)$/,''))+
+    '\nNilai posisi: '+f(nilai)+'\nMargin: '+f(nilai/lev)+'\nRugi kalau kena stop: '+f(rugi)+
+    (nilai/lev>m?'\n⚠ Margin melebihi modal':'')+(Math.abs(e-st)/e>.8/lev?'\n⚠ Stop dekat/lewat harga likuidasi':'')}
+setInterval(()=>{if(!$('#calc').hidden)fill()},500);
+/* ---------- hitung mundur candle ---------- */
+setInterval(()=>{const el=$('#cd'),b=bars.at(-1),tf=cur.tf;el.textContent='';if(!b||cur.x==='idx')return;
+  let end=b.time+SEC[tf];if(tf in MONTHS){const d=new Date(b.time*1000);end=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+MONTHS[tf],1)/1000}
+  const t=Math.floor(end-Date.now()/1000);if(t<0)return;const p=v=>String(v).padStart(2,'0'),h=Math.floor(t%86400/3600);
+  el.textContent='⏱ '+(t>=86400?Math.floor(t/86400)+'d ':'')+(t>=3600?p(h)+':':'')+p(Math.floor(t%3600/60))+':'+p(t%60)},1000);
+pick('cursor');applyInd();load();
 </script>
 </body>
 </html>
