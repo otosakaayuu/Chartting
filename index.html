@@ -356,7 +356,7 @@ const COLOR='#c4a6ff';
 add(ico('M3 4h14l-5 6v6l-4-2v-4z'),'Screener',()=>openScr());
 add(ico('M5 2h10v16H5zM7 5h6v3H7zM7 11h1M12 11h1M7 15h1M12 15h1'),'Calculator',()=>{const c=$('#calc');c.hidden=!c.hidden;fill()});
 add(ico('M7 5L3 9l4 4M3 9h9a4 4 0 010 8H9'),'Undo',()=>{shapes.pop();sel=null;showEdit();save()});
-const clr=add(ico('M4 6h12M8 6V4h4v2M6 6l1 11h6l1-11'),'Delete all (click twice)',()=>{if(clr.classList.contains('on')){shapes=[];sel=null;showEdit();save();clr.classList.remove('on')}else{clr.classList.add('on');setTimeout(()=>clr.classList.remove('on'),2500)}});
+const clr=add(ico('M4 6h12M8 6V4h4v2M6 6l1 11h6l1-11'),'Delete all (click twice)',()=>{if(clr.classList.contains('on')){shapes=[];sel=null;showEdit();save();for(const k in on)on[k]=false;applyInd();clr.classList.remove('on')}else{clr.classList.add('on');setTimeout(()=>clr.classList.remove('on'),2500)}});
 const favs=Object.keys(TOOLS);
 const fav=$('#fav');
 function drawFav(){fav.replaceChildren();fav.hidden=!favs.length;
@@ -619,4 +619,4 @@ addEventListener('pointerdown',e=>{const el=$('#scr');if(!el.hidden&&!el.contain
 pick('cursor');applyInd();load();
 </script>
 </body>
-</html>
+</html>_
