@@ -494,11 +494,11 @@ function paint(s,W){
       head(x,b[1],b[1]>a[1]?Math.PI/2:-Math.PI/2);
       label(pct(q[0].p,q[1].p),x,Math.min(a[1],b[1]))}
   else if((s.type==='long'||s.type==='short')&&c){
-      box(a,b,'#2fbf8f33');box(a,[b[0],c[1]],'#e5605e33');stroke([a,[b[0],a[1]]]);
+      box(a,b,'#c8c8c824');box(a,[b[0],c[1]],'#7b1fa233');stroke([a,[b[0],a[1]]]);
       // hanya muncul kalau candle sudah masuk entry; ujungnya mengikuti candle terakhir
       const run=progress(s);
       if(run){const from=[xy({t:run.from,p:q[0].p})[0],a[1]],z=xy(run),win=(run.p-q[0].p)*(s.type==='long'?1:-1)>=0;
-        g.save();g.globalAlpha=1;box(from,z,win?'#2fbf8f59':'#e5605e59');
+        g.save();g.globalAlpha=1;box(from,z,win?'#c8c8c840':'#7b1fa25c');
         const n=Math.atan2(z[1]-from[1],z[0]-from[0]);g.strokeStyle='#c3ccd5';g.lineWidth=1.2;g.setLineDash([6,5]);stroke([from,z]);g.setLineDash([]);
         if(Math.hypot(z[0]-from[0],z[1]-from[1])>6)stroke([[z[0]-9*Math.cos(n-.45),z[1]-9*Math.sin(n-.45)],z,[z[0]-9*Math.cos(n+.45),z[1]-9*Math.sin(n+.45)]]);g.restore()}
       const rr=Math.abs(q[1].p-q[0].p)/Math.abs(q[0].p-q[2].p);
