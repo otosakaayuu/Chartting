@@ -31,6 +31,7 @@ input[type=color]{width:30px;height:26px;padding:1px;flex:none}
 .bybit{background:#f7a600}.hl{background:#50e3c2}.lighter{background:#c9b6ff}.idx{background:#ff8a8a}
 .wstar{cursor:pointer;color:#8592a0;font-size:18px;flex:none;padding:2px 4px}.wstar.on{color:#c9a227}
 #tabs{align-items:center}#tabs button#upd{margin-left:auto;width:30px;height:30px;border-radius:50%;padding:0;font-size:16px}#upd:disabled{opacity:.35}
+#exf button.wl{margin-bottom:16px;white-space:nowrap}
 #exf button.sid{margin-top:16px;white-space:nowrap}
 nav{padding-top:56px}
 #tfs{display:flex;background:#151b22;border:1px solid #2b343f;border-radius:4px}#tfs button{padding:5px 7px}
@@ -246,7 +247,7 @@ const wkey=p=>p.x+':'+p.cat+':'+p.sym;
 function star(p){const e=document.createElement('span'),set=()=>{const on=watch.has(wkey(p));e.textContent=on?'★':'☆';e.classList.toggle('on',on);e.title=on?'Remove from watchlist':'Add to watchlist'};
   e.className='wstar';set();e.onclick=ev=>{ev.stopPropagation();watch.delete(wkey(p))||watch.add(wkey(p));try{localStorage.setItem('watch',JSON.stringify([...watch]))}catch{}
     set();if(only==='watch'&&!$('#picker').hidden)showList(true)};return e}
-{const b=document.createElement('button');b.textContent='★ Watchlist';b.onclick=()=>{only=only==='watch'?'':'watch';for(const c of $('#exf').children)c.classList.toggle('on',c===b&&only==='watch');showList()};$('#exf').prepend(b)}
+{const b=document.createElement('button');b.textContent='★ Watchlist';b.className='wl';b.onclick=()=>{only=only==='watch'?'':'watch';for(const c of $('#exf').children)c.classList.toggle('on',c===b&&only==='watch');showList()};$('#exf').prepend(b)}
 const num=v=>Number.isFinite(v),big=v=>!num(v)?'–':v>=1e12?(v/1e12).toFixed(2)+'T':v>=1e9?(v/1e9).toFixed(2)+'B':v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?(v/1e3).toFixed(1)+'K':v.toFixed(0);
 const px=v=>num(v)&&v?v.toLocaleString('en-US',{maximumSignificantDigits:6}):'–';
 function row(p){const b=document.createElement('button'),up=p.chg>=0;b.className='row';
