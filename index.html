@@ -518,15 +518,15 @@ let tab='fund',scan={t:0,data:[],done:0,total:0,fail:0,busy:false,btc:null};
 function universe(){const m=new Map();for(const p of pairs){if(!SHORT[p.x]||p.cat==='inverse'||!(p.vol>0))continue;const k=keyOf(p);m.has(k)?m.get(k).push(p):m.set(k,[p])}
   return[...m].map(([k,v])=>{v.sort((a,b)=>b.vol-a.vol);return{k,v,main:v.find(p=>p.x==='bybit'&&p.vol>=1e6)||v.find(p=>p.x==='hl')||v[0]}}).sort((a,b)=>b.v[0].vol-a.v[0].vol).slice(0,100)}
 let ltIds;
-async function daily(p){const now=Date.now(),from=now-40*864e5;
-  if(p.x==='bybit')return(await getJSON(`https://api.bybit.com/v5/market/kline?category=${p.cat}&symbol=${p.sym}&interval=D&limit=40`)).result.list.reverse().map(k=>bar(+k[0],...k.slice(1,6)));
-  if(p.x==='hl')return(await HL({type:'candleSnapshot',req:{coin:p.sym,interval:'1d',startTime:from,endTime:now}})).map(k=>bar(k.t,k.o,k.h,k.l,k.c,k.v));
+async function daily(p,h4){const now=Date.now(),n=h4?120:40,from=now-n*(h4?144e5:864e5),iv=h4?'4h':'1d';
+  if(p.x==='bybit')return(await getJSON(`https://api.bybit.com/v5/market/kline?category=${p.cat}&symbol=${p.sym}&interval=${h4?240:'D'}&limit=${n}`)).result.list.reverse().map(k=>bar(+k[0],...k.slice(1,6)));
+  if(p.x==='hl')return(await HL({type:'candleSnapshot',req:{coin:p.sym,interval:iv,startTime:from,endTime:now}})).map(k=>bar(k.t,k.o,k.h,k.l,k.c,k.v));
   const B='https://mainnet.zklighter.elliot.ai/api/v1/';
   ltIds=ltIds||Object.fromEntries((await getJSON(B+'orderBookDetails')).order_book_details.map(i=>[i.symbol,i.market_id]));
-  return((await getJSON(`${B}candles?market_id=${ltIds[p.sym]}&resolution=1d&start_timestamp=${from}&end_timestamp=${now}&count_back=40`)).c||[]).map(lc).sort((a,b)=>a.time-b.time)}
+  return((await getJSON(`${B}candles?market_id=${ltIds[p.sym]}&resolution=${iv}&start_timestamp=${from}&end_timestamp=${now}&count_back=${n}`)).c||[]).map(lc).sort((a,b)=>a.time-b.time)}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function retry(p){for(const w of[3000,8000,20000,0]){try{return await daily(p)}catch(e){if(!w)throw e;await sleep(w)}}}
-async function runScan(){if(scan.busy||(Date.now()-scan.t<6e5&&scan.data.length))return;
+async function retry(p,h4){for(const w of[3000,8000,20000,0]){try{return await daily(p,h4)}catch(e){if(!w)throw e;await sleep(w)}}}
+async function runScan(){if(scan.busy||pen.busy||(Date.now()-scan.t<6e5&&scan.data.length))return;
   const list=universe();if(!list.length)return;scan={t:0,data:[],done:0,total:list.length,fail:0,busy:true,btc:null};
   const today=Math.floor(Date.now()/864e5)*86400,closed=b=>b.filter(x=>x.time<today);
   try{const b=closed(await daily({x:'bybit',cat:'linear',sym:'BTCUSDT'}));scan.btc=b}catch{}
@@ -536,18 +536,42 @@ async function runScan(){if(scan.busy||(Date.now()-scan.t<6e5&&scan.data.length)
     catch{scan.fail++}
     scan.done++;if(!$('#scr').hidden&&tab!=='fund')draw();await sleep(wait)}}));
   scan.busy=false;scan.t=Date.now();if(!$('#scr').hidden)draw()}
+// pennant: tiang naik tajam, lalu high makin rendah dan low makin tinggi
+function fit(a){const n=a.length,mx=(n-1)/2,my=a.reduce((t,v)=>t+v,0)/n;let u=0,v=0;a.forEach((y,i)=>{u+=(i-mx)*(y-my);v+=(i-mx)**2});
+  const m=u/v,c=my-m*mx,sd=Math.sqrt(a.reduce((t,y,i)=>t+(y-m*i-c)**2,0)/n);return{m,c,sd}}
+function pennant(d,price){const n=d.length;if(n<60)return null;let pk=n-60;for(let i=pk;i<n;i++)if(d[i].high>d[pk].high)pk=i;
+  const len=n-1-pk;if(len<8||len>48||pk<10)return null;
+  const before=d.slice(Math.max(0,pk-30),pk+1),low=Math.min(...before.map(c=>c.low)),top=d[pk].high,pole=(top/low-1)*100;if(pole<30)return null;
+  const cons=d.slice(pk+1,n-1),H=fit(cons.map(c=>c.high)),L=fit(cons.map(c=>c.low));
+  if(!(H.m<0&&L.m>0)||Math.min(...cons.map(c=>c.low))<top-(top-low)*.5)return null;
+  const avg=a=>a.reduce((t,c)=>t+c.volume,0)/a.length,cv=avg(cons);if(cv>=avg(before))return null;
+  const up=i=>H.m*i+H.c+H.sd,dn=i=>L.m*i+L.c-L.sd,last=d[n-1],i=len-1,line=up(i+1);
+  if(price<dn(i+1)||line<=dn(i+1))return null;const gap=(price/line-1)*100;
+  const st=last.close>up(i)&&last.volume>cv*1.5&&price>line?'Tembus':gap>=-3&&gap<=0?'Siap':gap<0?'Terbentuk':null;
+  return st&&{st,pole,gap}}
+let pen={t:0,data:[],done:0,total:0,fail:0,busy:false};
+async function runPen(){if(pen.busy||scan.busy||(Date.now()-pen.t<9e5&&pen.total))return;
+  const list=universe();if(!list.length)return;pen={t:0,data:[],done:0,total:list.length,fail:0,busy:true};
+  const now=Date.now()/1000;
+  await Promise.all([['bybit',80],['hl',1500],['lighter',1600]].map(async([x,wait])=>{for(const u of list.filter(u=>u.main.x===x)){
+    try{const d=(await retry(u.main,true)).filter(c=>c.time+14400<=now),r=pennant(d,u.main.price);if(r)pen.data.push({p:u.main,...r})}
+    catch{pen.fail++}
+    pen.done++;if(!$('#scr').hidden&&tab==='brk')draw();await sleep(wait)}}));
+  pen.busy=false;pen.t=Date.now();if(!$('#scr').hidden)draw()}
+const scanTab=()=>tab==='brk'?runPen():runScan();
 const sign=(v,d=2)=>(v>0?'+':'')+v.toFixed(d)+'%',tone=(v,t)=>`<span class="${v>=0?'up':'down'}">${t}</span>`;
 const fund=p=>num(p.fr)?tone(p.fr,sign(p.fr,4)):'–';
-function srow(p,cells){const b=document.createElement('button');b.innerHTML=`<span>${coin(p.name,p.x)} <span class="t"></span> <small>${SHORT[p.x]}</small></span>`+cells.map(c=>`<span>${c}</span>`).join('');
-  b.querySelector('.t').textContent=keyOf(p);b.onclick=()=>{Object.assign(cur,p);$('#scr').hidden=true;load()};$('#rows').append(b)}
+function srow(p,cells,tf){const b=document.createElement('button');b.innerHTML=`<span>${coin(p.name,p.x)} <span class="t"></span> <small>${SHORT[p.x]}</small></span>`+cells.map(c=>`<span>${c}</span>`).join('');
+  b.querySelector('.t').textContent=keyOf(p);b.onclick=()=>{Object.assign(cur,p);if(tf)cur.tf=tf;$('#scr').hidden=true;load()};$('#rows').append(b)}
 const head=c=>{const b=document.createElement('button');b.className='h';b.innerHTML=c.map(v=>`<span>${v}</span>`).join('');$('#rows').append(b)};
 function draw(){for(const b of $('#tabs').children)b.classList.toggle('on',b.dataset.t===tab);const top=$('#rows').scrollTop;$('#rows').replaceChildren();
   const prog=scan.busy?`Memindai ${scan.done}/${scan.total}… `:scan.fail?`${scan.fail} koin gagal dimuat. `:'',note=t=>$('#snote').textContent=t;
-  if(tab==='fund'){note('Funding per 8 jam, diurutkan dari selisih antar bursa atau angka paling ekstrem. Selisih dihitung dari bursa bervolume minimal $100K. Belum dipotong fee.');
+  if(tab==='fund'){note('Funding disetarakan per 8 jam: 12 paling negatif lalu 12 paling positif. Selisih dihitung dari bursa bervolume minimal $100K. Belum dipotong fee.');
     head(['Koin','Bybit','HL','Lighter','Selisih']);
     universe().map(u=>{const at={};for(const p of u.v)if(num(p.fr)&&!at[p.x])at[p.x]=p;const a=Object.values(at).filter(p=>p.vol>=1e5);if(u.v[0].vol<1e6||!a.length)return null;
       const f=a.map(p=>p.fr),gap=a.length>1?Math.max(...f)-Math.min(...f):0,ext=a.reduce((m,p)=>Math.abs(p.fr)>Math.abs(m.fr)?p:m);
-      return{at,gap,ext,score:Math.max(gap,Math.abs(ext.fr))}}).filter(Boolean).sort((a,b)=>b.score-a.score).slice(0,25)
+      return{at,gap,ext}}).filter(Boolean).sort((a,b)=>a.ext.fr-b.ext.fr)
+     .filter((r,i,a)=>(i<12&&r.ext.fr<0)||(i>=a.length-12&&r.ext.fr>0))
      .forEach(r=>srow(r.ext,[...['bybit','hl','lighter'].map(x=>r.at[x]?tone(r.at[x].fr,sign(r.at[x].fr,4)):'–'),r.gap?r.gap.toFixed(4)+'%':'–']));
   }else if(tab==='vol'){note(prog+'Volume 24 jam dibanding rata-rata 20 hari. Hanya yang 1,5× ke atas.');head(['Koin','Volume','24H','7 hari','Funding 8j']);
     scan.data.filter(r=>r.vr>=1.5).sort((a,b)=>b.vr-a.vr).slice(0,25).forEach(r=>srow(r.p,[r.vr.toFixed(1)+'×',tone(r.p.chg,sign(r.p.chg)),tone(r.r7,sign(r.r7)),fund(r.p)]));
@@ -555,14 +579,14 @@ function draw(){for(const b of $('#tabs').children)b.classList.toggle('on',b.dat
     note(prog+'Selisih return 7 hari terhadap BTC'+(num(bt)?' (BTC '+sign(bt)+')':'')+'. Atas: 12 terkuat. Bawah: 12 terlemah.');head(['Koin','vs BTC','7 hari','Volume','Funding 8j']);
     if(num(bt)){const a=scan.data.filter(r=>keyOf(r.p)!=='BTC').sort((x,y)=>y.r7-x.r7);
       (a.length>24?[...a.slice(0,12),...a.slice(-12)]:a).forEach(r=>srow(r.p,[tone(r.r7-bt,sign(r.r7-bt)),sign(r.r7),r.vr.toFixed(1)+'×',fund(r.p)]))}
-  }else{note(prog+'Harga tembus high atau low 20 hari, dengan volume 1,5× rata-rata atau lebih.');head(['Koin','Arah','Jarak','Volume','24H']);
-    scan.data.filter(r=>r.vr>=1.5&&(r.p0>r.hi||r.p0<r.lo)).sort((a,b)=>b.vr-a.vr).forEach(r=>{const up=r.p0>r.hi;
-      srow(r.p,[tone(up?1:-1,up?'Naik':'Turun'),sign((r.p0/(up?r.hi:r.lo)-1)*100),r.vr.toFixed(1)+'×',tone(r.p.chg,sign(r.p.chg))])})}
-  if($('#rows').children.length<2&&!scan.busy&&pairs.length)$('#rows').append('Tidak ada yang lolos saat ini.');
+  }else{note((pen.busy?`Memindai ${pen.done}/${pen.total}… `:pen.fail?pen.fail+' koin gagal dimuat. ':'')+'Candle 4 jam: naik 30%+, lalu segitiga menyempit. Tembus = sudah close di atas garis. Siap = maksimal 3% di bawahnya.');
+    head(['Koin','Status','Tiang','Ke garis','Funding 8j']);const rank={Tembus:0,Siap:1,Terbentuk:2};
+    pen.data.slice().sort((a,b)=>rank[a.st]-rank[b.st]||a.gap-b.gap).forEach(r=>srow(r.p,[r.st,'+'+r.pole.toFixed(0)+'%',sign(r.gap),fund(r.p)],'4h'))}
+  if($('#rows').children.length<2&&!(tab==='brk'?pen:scan).busy&&pairs.length)$('#rows').append('Tidak ada yang lolos saat ini.');
   if(!pairs.length)note('Menunggu daftar pair…');$('#rows').scrollTop=top}
-for(const[t,n]of[['fund','Funding'],['vol','Volume'],['rs','vs BTC'],['brk','Breakout']]){const b=document.createElement('button');b.textContent=n;b.dataset.t=t;b.onclick=()=>{tab=t;$('#rows').scrollTop=0;draw();if(t!=='fund')runScan()};$('#tabs').append(b)}
-function openScr(){const el=$('#scr');el.hidden=!el.hidden;if(!el.hidden){refresh();draw();if(tab!=='fund')runScan()}}
-setInterval(()=>{if(!$('#scr').hidden&&!document.hidden){if(tab==='fund'){refresh();draw()}else if(!scan.busy){runScan();if(!scan.data.length)draw()}}},20000);
+for(const[t,n]of[['fund','Funding'],['vol','Volume'],['rs','vs BTC'],['brk','Pennant']]){const b=document.createElement('button');b.textContent=n;b.dataset.t=t;b.onclick=()=>{tab=t;$('#rows').scrollTop=0;draw();if(t!=='fund')scanTab()};$('#tabs').append(b)}
+function openScr(){const el=$('#scr');el.hidden=!el.hidden;if(!el.hidden){refresh();draw();if(tab!=='fund')scanTab()}}
+setInterval(()=>{if(!$('#scr').hidden&&!document.hidden){if(tab==='fund'){refresh();draw()}else if(!scan.busy&&!pen.busy){scanTab();draw()}}},20000);
 addEventListener('pointerdown',e=>{const el=$('#scr');if(!el.hidden&&!el.contains(e.target)&&!e.target.closest('[title="Screener"]')){el.hidden=true;if($('#wrap').contains(e.target)){e.stopPropagation();e.preventDefault()}}},true);
 pick('cursor');applyInd();load();
 </script>
