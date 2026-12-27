@@ -93,7 +93,7 @@ const chart=LightweightCharts.createChart($('#chart'),{autoSize:true,
   layout:{attributionLogo:false,background:{color:'#000000'},textColor:'#8592a0',fontFamily:'IBM Plex Mono'},
   grid:{vertLines:{color:'#111111'},horzLines:{color:'#111111'}},
   timeScale:{timeVisible:true},crosshair:{mode:0},kineticScroll:{mouse:true,touch:true}});
-const candles=chart.addCandlestickSeries({upColor:'#e9e3f7',downColor:'#8b3fd1',borderVisible:true,borderUpColor:'#000000',borderDownColor:'#000000',wickUpColor:'#e9e3f7',wickDownColor:'#a855f7'});
+const candles=chart.addCandlestickSeries({upColor:'#636363',downColor:'#0d0d0d',borderVisible:true,borderUpColor:'#ffffff',borderDownColor:'#7b1fa2',wickUpColor:'#ffffff',wickDownColor:'#7b1fa2'});
 const vol=chart.addHistogramSeries({priceScaleId:'v',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});
 chart.priceScale('v').applyOptions({scaleMargins:{top:.82,bottom:0}});
 const line=c=>chart.addLineSeries({color:c,lineWidth:1,priceLineVisible:false,lastValueVisible:false});
