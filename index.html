@@ -29,7 +29,7 @@ input[type=color]{width:30px;height:26px;padding:1px;flex:none}
 #list button{display:flex;gap:8px;align-items:center;text-align:left;padding:6px}
 .x{display:inline-block;width:24px;border-radius:3px;font-size:10px;font-weight:600;text-align:center;color:#0c1014;flex:none}
 .bybit{background:#f7a600}.hl{background:#50e3c2}.lighter{background:#c9b6ff}.idx{background:#ff8a8a}
-.star{cursor:pointer;color:#56616d;font-size:15px;flex:none;padding:0 2px}.star.on{color:#c9a227}
+.wstar{cursor:pointer;color:#8592a0;font-size:18px;flex:none;padding:2px 4px}.wstar.on{color:#c9a227}
 #tabs{align-items:center}#tabs button#upd{margin-left:auto;width:30px;height:30px;border-radius:50%;padding:0;font-size:16px}#upd:disabled{opacity:.35}
 #exf button.sid{margin-top:16px;white-space:nowrap}
 nav{padding-top:56px}
@@ -244,7 +244,7 @@ let sortKey='vol',dir=-1,idxView=false;
 let watch=new Set();try{watch=new Set(JSON.parse(localStorage.getItem('watch'))||[])}catch{}
 const wkey=p=>p.x+':'+p.cat+':'+p.sym;
 function star(p){const e=document.createElement('span'),set=()=>{const on=watch.has(wkey(p));e.textContent=on?'★':'☆';e.classList.toggle('on',on);e.title=on?'Hapus dari pantauan':'Pantau'};
-  e.className='star';set();e.onclick=ev=>{ev.stopPropagation();watch.delete(wkey(p))||watch.add(wkey(p));try{localStorage.setItem('watch',JSON.stringify([...watch]))}catch{}
+  e.className='wstar';set();e.onclick=ev=>{ev.stopPropagation();watch.delete(wkey(p))||watch.add(wkey(p));try{localStorage.setItem('watch',JSON.stringify([...watch]))}catch{}
     set();if(only==='watch'&&!$('#picker').hidden)showList(true)};return e}
 {const b=document.createElement('button');b.textContent='★ Pantau';b.onclick=()=>{only=only==='watch'?'':'watch';for(const c of $('#exf').children)c.classList.toggle('on',c===b&&only==='watch');showList()};$('#exf').prepend(b)}
 const num=v=>Number.isFinite(v),big=v=>!num(v)?'–':v>=1e12?(v/1e12).toFixed(2)+'T':v>=1e9?(v/1e9).toFixed(2)+'B':v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?(v/1e3).toFixed(1)+'K':v.toFixed(0);
