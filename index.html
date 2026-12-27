@@ -156,7 +156,7 @@ const soft=(color,o)=>chart.addLineSeries({color,lineWidth:1,priceLineVisible:fa
 const bbs=['#c4a6ff99','#c4a6ff55','#c4a6ff99'].map(c=>soft(c));
 const rsiS=soft('#d8b4fe',{priceScaleId:'rsi',autoscaleInfoProvider:()=>({priceRange:{minValue:0,maxValue:100}})});
 for(const p of[70,30])rsiS.createPriceLine({price:p,color:'#a855f755',lineStyle:2,axisLabelVisible:false});
-let on={vol:true,ema:true,rsi:true,bb:true},I={rsi:[],bb:[],atr:[]},lastT=0,stat='';
+let on={vol:true,ema:true,rsi:true,bb:true},I={rsi:[],bb:[],atr:[]},lastT=0;
 try{Object.assign(on,JSON.parse(localStorage.getItem('ind')))}catch{}
 function calc(){const rsi=[],bb=[],atr=[];let up=0,dn=0,a=0;
   bars.forEach((b,i)=>{const pc=i?bars[i-1].close:b.close,ch=b.close-pc,k=Math.min(Math.max(i,1),14);
@@ -166,7 +166,7 @@ function calc(){const rsi=[],bb=[],atr=[];let up=0,dn=0,a=0;
     bb.push([m+2*sd,m,m-2*sd])});
   I={rsi,bb,atr}}
 // sinyal hanya dari candle yang sudah close, jadi tidak berubah lagi
-function signals(){const out=[],e20=emas[0][2],e50=emas[1][2],{rsi,bb,atr}=I,last={};let win=0,done=0;
+function signals(){const out=[],e20=emas[0][2],e50=emas[1][2],{rsi,bb}=I,last={};
   for(let i=50;i<bars.length-1;i++){const b=bars[i],p=bars[i-1],r=rsi[i],pr=rsi[i-1];
     for(const d of[1,-1]){const up=d>0,band=up?2:0;
       const trend=up?e20[i]>e50[i]&&e50[i]>e50[i-3]:e20[i]<e50[i]&&e50[i]<e50[i-3];
@@ -174,9 +174,7 @@ function signals(){const out=[],e20=emas[0][2],e50=emas[1][2],{rsi,bb,atr}=I,las
       const rev=(up?p.low<bb[i-1][2]&&b.close>bb[i][band]&&pr<35:p.high>bb[i-1][0]&&b.close<bb[i][band]&&pr>65);
       if(!(pull||rev)||(b.close-b.open)*d<=0||(r-pr)*d<=0||i-(last[d]??-9)<5)continue;
       last[d]=i;out.push({time:b.time,position:up?'belowBar':'aboveBar',shape:up?'arrowUp':'arrowDown',color:up?'#ffffff':'#c084fc',text:up?'L':'S'});
-      const tp=b.close+d*1.5*atr[i],sl=b.close-d*atr[i];
-      for(let j=i+1;j<bars.length-1;j++){const k=bars[j];if(up?k.low<=sl:k.high>=sl){done++;break}if(up?k.high>=tp:k.low<=tp){win++;done++;break}}}}
-  stat=done?`${done} sinyal selesai, ${Math.round(win/done*100)}% kena target 1,5R sebelum stop (tanpa fee; impas 40%)`:'Belum ada sinyal selesai';
+    }}
   return out}
 const pts=f=>bars.map((b,i)=>{const v=f(i);return v==null?{time:b.time}:{time:b.time,value:v}});
 function mark(){lastT=bars.at(-1)?.time||0;const show=on.rsi&&on.bb;candles.setMarkers(show?signals():[]);drawMenu()}
@@ -191,8 +189,7 @@ function applyInd(){vol.applyOptions({visible:on.vol});emas.forEach(e=>e[1].appl
 function drawMenu(){const m=$('#ind');m.replaceChildren();
   const btn=(t,fn)=>{const b=document.createElement('button');b.textContent=t;b.onclick=e=>{e.stopPropagation();fn();applyInd()};m.append(b)};
   for(const[k,n]of[['vol','Volume'],['ema','EMA 20/50'],['rsi','RSI 14'],['bb','Bollinger 20/2']])btn((on[k]?'✓ ':'+ ')+n,()=>on[k]=!on[k]);
-  for(const[t,v]of[['Tambah semua',true],['Hapus semua',false]])btn(t,()=>{for(const k in on)on[k]=v});
-  const n=document.createElement('small');n.textContent=on.rsi&&on.bb?'Panah L/S: '+stat:'Aktifkan RSI + Bollinger untuk panah sinyal';m.append(n)}
+}
 $('#indbtn').onclick=()=>$('#ind').hidden=!$('#ind').hidden;
 addEventListener('pointerdown',e=>{if(!$('#ind').contains(e.target)&&e.target!==$('#indbtn'))$('#ind').hidden=true},true);
 function flush(){for(let b of pending.values()){
@@ -225,10 +222,12 @@ async function bybit(cat){let out=[],c='';
 async function hlPerp(dex){const[m,ctx]=await HL({type:'metaAndAssetCtxs',...(dex&&{dex})});
   return m.universe.map((u,i)=>{const c=ctx[i]||{},p=+(c.midPx||c.markPx);
     return{...item('hl','perp',u.name),off:u.isDelisted,price:p,chg:(p/c.prevDayPx-1)*100,vol:+c.dayNtlVlm,fr:c.funding!=null?c.funding*800:undefined,oi:c.openInterest*c.markPx||undefined}}).filter(v=>!v.off)}
+const memo={};
+async function cached(k,f){const c=memo[k];if(c&&Date.now()-c.t<6e4)return c.v;const v=await f();memo[k]={t:Date.now(),v};return v}
 const SOURCES={
  'Bybit perp':()=>bybit('linear'),'Bybit inverse':()=>bybit('inverse'),
  'Hyperliquid perp':()=>hlPerp(),
- 'Hyperliquid HIP-3':async()=>(await Promise.all((await HL({type:'perpDexs'})).filter(Boolean).map(d=>hlPerp(d.name)))).flat(),
+ 'Hyperliquid HIP-3':()=>cached('hip3',async()=>(await Promise.all((await HL({type:'perpDexs'})).filter(Boolean).map(d=>hlPerp(d.name)))).flat()),
  'Lighter':async()=>{const B='https://mainnet.zklighter.elliot.ai/api/v1/';
    const[d,f]=await Promise.all([getJSON(B+'orderBookDetails'),getJSON(B+'funding-rates').catch(()=>({funding_rates:[]}))]);
    const fr=new Map(f.funding_rates.filter(r=>r.exchange==='lighter').map(r=>[r.symbol,r.rate*100]));
@@ -517,7 +516,7 @@ setInterval(()=>{const el=$('#cd'),b=bars.at(-1),tf=cur.tf;el.textContent='';if(
 const SHORT={bybit:'BY',hl:'HL',lighter:'LT'},keyOf=p=>base(p.name).replace(/^k(?=[A-Z])/,'');
 let tab='fund',scan={t:0,data:[],done:0,total:0,fail:0,busy:false,btc:null};
 function universe(){const m=new Map();for(const p of pairs){if(!SHORT[p.x]||p.cat==='inverse'||!(p.vol>0))continue;const k=keyOf(p);m.has(k)?m.get(k).push(p):m.set(k,[p])}
-  return[...m].map(([k,v])=>{v.sort((a,b)=>b.vol-a.vol);return{k,v,main:v.find(p=>p.x!=='lighter')||v[0]}}).sort((a,b)=>b.v[0].vol-a.v[0].vol).slice(0,100)}
+  return[...m].map(([k,v])=>{v.sort((a,b)=>b.vol-a.vol);return{k,v,main:v.find(p=>p.x==='bybit'&&p.vol>=1e6)||v.find(p=>p.x==='hl')||v[0]}}).sort((a,b)=>b.v[0].vol-a.v[0].vol).slice(0,100)}
 let ltIds;
 async function daily(p){const now=Date.now(),from=now-40*864e5;
   if(p.x==='bybit')return(await getJSON(`https://api.bybit.com/v5/market/kline?category=${p.cat}&symbol=${p.sym}&interval=D&limit=40`)).result.list.reverse().map(k=>bar(+k[0],...k.slice(1,6)));
@@ -526,12 +525,13 @@ async function daily(p){const now=Date.now(),from=now-40*864e5;
   ltIds=ltIds||Object.fromEntries((await getJSON(B+'orderBookDetails')).order_book_details.map(i=>[i.symbol,i.market_id]));
   return((await getJSON(`${B}candles?market_id=${ltIds[p.sym]}&resolution=1d&start_timestamp=${from}&end_timestamp=${now}&count_back=40`)).c||[]).map(lc).sort((a,b)=>a.time-b.time)}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function retry(p){for(const w of[3000,8000,20000,0]){try{return await daily(p)}catch(e){if(!w)throw e;await sleep(w)}}}
 async function runScan(){if(scan.busy||(Date.now()-scan.t<6e5&&scan.data.length))return;
   const list=universe();if(!list.length)return;scan={t:0,data:[],done:0,total:list.length,fail:0,busy:true,btc:null};
   const today=Math.floor(Date.now()/864e5)*86400,closed=b=>b.filter(x=>x.time<today);
   try{const b=closed(await daily({x:'bybit',cat:'linear',sym:'BTCUSDT'}));scan.btc=b}catch{}
-  await Promise.all([['bybit',80],['hl',500],['lighter',1200]].map(async([x,wait])=>{for(const u of list.filter(u=>u.main.x===x)){
-    try{const d=closed(await daily(u.main));if(d.length>=21){const w=d.slice(-20),p=u.main.price;
+  await Promise.all([['bybit',80],['hl',1500],['lighter',1600]].map(async([x,wait])=>{for(const u of list.filter(u=>u.main.x===x)){
+    try{const d=closed(await retry(u.main));if(d.length>=21){const w=d.slice(-20),p=u.main.price;
         scan.data.push({p:u.main,p0:p,vr:u.main.vol/(w.reduce((t,c)=>t+c.volume*c.close,0)/20),hi:Math.max(...w.map(c=>c.high)),lo:Math.min(...w.map(c=>c.low)),r7:(p/d.at(-7).close-1)*100})}}
     catch{scan.fail++}
     scan.done++;if(!$('#scr').hidden&&tab!=='fund')draw();await sleep(wait)}}));
@@ -542,9 +542,9 @@ function srow(p,cells){const b=document.createElement('button');b.innerHTML=`<sp
 const head=c=>{const b=document.createElement('button');b.className='h';b.innerHTML=c.map(v=>`<span>${v}</span>`).join('');$('#rows').append(b)};
 function draw(){for(const b of $('#tabs').children)b.classList.toggle('on',b.dataset.t===tab);const top=$('#rows').scrollTop;$('#rows').replaceChildren();
   const prog=scan.busy?`Memindai ${scan.done}/${scan.total}… `:scan.fail?`${scan.fail} koin gagal dimuat. `:'',note=t=>$('#snote').textContent=t;
-  if(tab==='fund'){note('Funding per 8 jam, diurutkan dari selisih antar bursa atau angka paling ekstrem. Volume minimal $1M per bursa. Belum dipotong fee.');
+  if(tab==='fund'){note('Funding per 8 jam, diurutkan dari selisih antar bursa atau angka paling ekstrem. Selisih dihitung dari bursa bervolume minimal $100K. Belum dipotong fee.');
     head(['Koin','Bybit','HL','Lighter','Selisih']);
-    universe().map(u=>{const at={};for(const p of u.v)if(p.vol>=1e6&&num(p.fr)&&!at[p.x])at[p.x]=p;const a=Object.values(at);if(!a.length)return null;
+    universe().map(u=>{const at={};for(const p of u.v)if(num(p.fr)&&!at[p.x])at[p.x]=p;const a=Object.values(at).filter(p=>p.vol>=1e5);if(u.v[0].vol<1e6||!a.length)return null;
       const f=a.map(p=>p.fr),gap=a.length>1?Math.max(...f)-Math.min(...f):0,ext=a.reduce((m,p)=>Math.abs(p.fr)>Math.abs(m.fr)?p:m);
       return{at,gap,ext,score:Math.max(gap,Math.abs(ext.fr))}}).filter(Boolean).sort((a,b)=>b.score-a.score).slice(0,25)
      .forEach(r=>srow(r.ext,[...['bybit','hl','lighter'].map(x=>r.at[x]?tone(r.at[x].fr,sign(r.at[x].fr,4)):'–'),r.gap?r.gap.toFixed(4)+'%':'–']));
