@@ -73,8 +73,47 @@ def us_caps():
     return out
 
 
+COMMODITIES = {"XAU": "GC=F", "BRENTOIL": "BZ=F", "XAG": "SI=F", "NATGAS": "NG=F", "COPPER": "HG=F"}
+FX_UTAMA = ["EURUSD", "USDJPY"]
+FX_LAIN = ["GBPUSD", "AUDUSD", "USDCAD", "USDCHF", "EURJPY", "CHFJPY", "NZDJPY", "CADJPY", "AUDJPY", "EURCHF",
+           "EURAUD", "EURNZD", "EURCAD", "EURGBP", "GBPCAD", "GBPAUD", "AUDNZD", "AUDCHF", "AUDCAD"]
+JUMLAH_VOLATIL = 8
+
+
+def macro():
+    """Komoditas (futures) dan FX harian. FX selain yang utama dipilih menurut ATR 20 hari."""
+    symbols = {**COMMODITIES, **{c: c + "=X" for c in FX_UTAMA + FX_LAIN}}
+    data = yf.download(list(symbols.values()), period="2y", interval="1d", group_by="ticker",
+                       auto_adjust=False, progress=False, threads=True)
+    rows = {}
+    for code, sym in symbols.items():
+        try:
+            h = data[sym].dropna(subset=["Open", "High", "Low", "Close"])
+        except KeyError:
+            continue
+        if len(h) < 30:
+            continue
+        bars = [[f"{t:%Y-%m-%d}", *[round(float(x), 5) for x in (r.Open, r.High, r.Low, r.Close)],
+                 int(r.Volume) if r.Volume == r.Volume else 0] for t, r in h.iterrows()]
+        (OUT / f"{code}.json").write_text(json.dumps(bars, separators=(",", ":")))
+        atr = sum((max(b[2], p[4]) - min(b[3], p[4])) / b[4] for p, b in zip(bars[-21:-1], bars[-20:])) / 20
+        rows[code] = dict(code=code, date=bars[-1][0], close=bars[-1][4],
+                          chg=round((bars[-1][4] / bars[-2][4] - 1) * 100, 2), atr=round(atr * 100, 2),
+                          w1=round((bars[-1][4] / bars[-6][4] - 1) * 100, 2),
+                          m1=round((bars[-1][4] / bars[-22][4] - 1) * 100, 2))
+    volatil = sorted((c for c in FX_LAIN if c in rows), key=lambda c: -rows[c]["atr"])[:JUMLAH_VOLATIL]
+    urutan = [c for c in [*COMMODITIES, *FX_UTAMA] if c in rows] + volatil
+    if urutan:
+        (OUT / "macro.json").write_text(json.dumps([rows[c] for c in urutan], separators=(",", ":")))
+    print("FX & komoditas:", ", ".join(urutan))
+
+
 def main():
     OUT.mkdir(exist_ok=True)
+    try:
+        macro()
+    except Exception as e:
+        print("FX & komoditas gagal:", e)
     names = codes()
     if not names:
         raise SystemExit("Daftar saham kosong, data lama dibiarkan.")
