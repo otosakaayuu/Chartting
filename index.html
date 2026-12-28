@@ -75,6 +75,9 @@ nav button[title="Screener"]{margin-top:54px}
 #calc{position:absolute;left:8px;bottom:56px;z-index:6;width:240px;background:#10151b;border:1px solid #2b343f;border-radius:6px;padding:8px;display:grid;gap:5px}
 #calc[hidden]{display:none}#calc label{display:flex;justify-content:space-between;align-items:center;gap:8px}#calc input{width:120px;padding:4px}
 #calc output{white-space:pre-line;line-height:1.6;border-top:1px solid #232b34;padding-top:5px}
+.fxl{display:inline-block;position:relative;width:24px;height:20px;flex:none;vertical-align:middle}
+.fxl i{position:absolute;top:0;left:0;width:15px;height:15px;border-radius:50%;overflow:hidden;background:#2b343f;color:#e6edf3;font:normal 7px/15px 'IBM Plex Mono',monospace;text-align:center}
+.fxl i+i{left:9px;top:5px;box-shadow:0 0 0 1px #10151b}.fxl img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 </style>
 <style>#syncbtn{position:fixed;z-index:49;left:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px))}#sync{position:fixed;z-index:50;left:60px;bottom:8px;width:280px;display:flex;flex-direction:column;gap:8px;padding:12px;background:#10151b;border:1px solid #2b343f;border-radius:8px;color:#c5ced8;font:12px monospace}#sync[hidden],#sync [hidden]{display:none}#sync input,#sync button{background:#151b22;color:inherit;border:1px solid #2b343f;border-radius:4px;padding:7px;font:inherit}#sync div{display:flex;gap:6px}#sync button{cursor:pointer}</style>
 </head>
@@ -213,7 +216,12 @@ try{const c=JSON.parse(localStorage.getItem('cur'));if(c&&c.cat!=='spot')Object.
 const EX={bybit:'Bybit',hl:'Hyperliquid',lighter:'Lighter',fx:'FX & Komoditas',idx:'ID Stocks'};
 const base=n=>n.replace(/(-?PERP|USDT|USDC|USD)$/,'').replace(/^10+(?=[A-Z])/,'');
 const WEB={};
-function coin(name,x,stock){if(x==='fx')return `<span class="coin">${name[0]}</span>`;
+// logo komoditas (simbol berwarna) dan FX (dua bendera); tanpa gambar, kode tetap terbaca
+const KOMO={XAU:['Au','#e8b923'],XAG:['Ag','#c9ced6'],COPPER:['Cu','#c87941'],BRENTOIL:['🛢','#3a4350'],NATGAS:['🔥','#2b4c7e']};
+function macroLogo(n){if(KOMO[n]){const[t,c]=KOMO[n];return `<span class="coin" style="background:${c};color:#10151b;font-weight:600">${t}</span>`}
+  const flag=cur=>`<i>${cur.slice(0,2)}<img alt="" src="https://flagcdn.com/w40/${cur.slice(0,2).toLowerCase()}.png" onerror="this.remove()"></i>`;
+  return `<span class="fxl">${flag(n.slice(0,3))}${flag(n.slice(3,6))}</span>`}
+function coin(name,x,stock){if(x==='fx')return macroLogo(name);
   if(x==='idx')return `<span class="coin">${name[0]}${/^[a-z0-9.-]+$/i.test(WEB[name]||'')?`<img alt="" src="https://www.google.com/s2/favicons?domain=${WEB[name]}&sz=64" onerror="this.remove()">`:''}</span>`;
   const c=base(name),k=c.split(':').pop().replace(/^k(?=[A-Z])/,'');
   const own=`https://app.hyperliquid.xyz/coins/${c}.svg`,alt=`https://assets.coincap.io/assets/icons/${k.toLowerCase()}@2x.png`;
