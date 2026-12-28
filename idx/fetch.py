@@ -77,7 +77,7 @@ COMMODITIES = {"XAU": "GC=F", "BRENTOIL": "BZ=F", "XAG": "SI=F", "NATGAS": "NG=F
 FX_UTAMA = ["EURUSD", "USDJPY", "GBPUSD"]
 FX_LAIN = ["AUDUSD", "USDCAD", "USDCHF", "EURJPY", "CHFJPY", "NZDJPY", "CADJPY", "AUDJPY", "EURCHF",
            "EURAUD", "EURNZD", "EURCAD", "EURGBP", "GBPCAD", "GBPAUD", "AUDNZD", "AUDCHF", "AUDCAD"]
-JUMLAH_VOLATIL = 8
+JUMLAH_VOLATIL = len(FX_LAIN)  # semua FX, diurutkan dari yang paling volatil
 
 
 def macro():
