@@ -32,7 +32,7 @@ input[type=color]{width:30px;height:26px;padding:1px;flex:none}
 .wstar{cursor:pointer;color:#8592a0;font-size:18px;flex:none;padding:2px 4px}.wstar.on{color:#c9a227}
 #tabs{align-items:center}#tabs button#upd{margin-left:auto;width:30px;height:30px;border-radius:50%;padding:0;font-size:16px}#upd:disabled{opacity:.35}
 #exf button.wl{margin-bottom:16px;white-space:nowrap}
-#exf button.sid{margin-top:16px;white-space:nowrap}
+#exf button.sid,#exf button.fxb{margin-top:32px;white-space:nowrap}
 nav{padding-top:56px}
 #tfs{display:flex;background:#151b22;border:1px solid #2b343f;border-radius:4px}#tfs button{padding:5px 7px}
 #attr{position:absolute;left:8px;bottom:32px;z-index:5;font-size:9px;color:#5c6773;text-decoration:none}
@@ -134,6 +134,7 @@ const ADAPTERS={
   url:()=>'wss://api.hyperliquid.xyz/ws',
   sub:(s,tf)=>({method:'subscribe',subscription:{type:'candle',coin:s,interval:tf}}),ping:{method:'ping'},
   parse:m=>m.channel==='candle'?[bar(m.data.t,m.data.o,m.data.h,m.data.l,m.data.c,m.data.v)]:[]},
+ fx:{history:async s=>(await idxGet(s+'.json')).map(([d,o,h,l,c,v])=>bar(Date.parse(d),o,h,l,c,v))},
  idx:{history:async s=>(await idxGet(s+'.json')).map(([d,o,h,l,c,v])=>bar(Date.parse(d),o,h,l,c,v))},
  lighter:{
   async history(s,tf){const B='https://mainnet.zklighter.elliot.ai/api/v1/';
@@ -209,10 +210,11 @@ function flush(){for(let b of pending.values()){
   pending.clear()}
 let cur={x:'bybit',cat:'linear',sym:'BTCUSDT',name:'BTC',tf:'15m'},pairs=[];
 try{const c=JSON.parse(localStorage.getItem('cur'));if(c&&c.cat!=='spot')Object.assign(cur,c)}catch{}
-const EX={bybit:'Bybit',hl:'Hyperliquid',lighter:'Lighter',idx:'ID Stocks'};
+const EX={bybit:'Bybit',hl:'Hyperliquid',lighter:'Lighter',fx:'FX & Komoditas',idx:'ID Stocks'};
 const base=n=>n.replace(/(-?PERP|USDT|USDC|USD)$/,'').replace(/^10+(?=[A-Z])/,'');
 const WEB={};
-function coin(name,x,stock){if(x==='idx')return `<span class="coin">${name[0]}${/^[a-z0-9.-]+$/i.test(WEB[name]||'')?`<img alt="" src="https://www.google.com/s2/favicons?domain=${WEB[name]}&sz=64" onerror="this.remove()">`:''}</span>`;
+function coin(name,x,stock){if(x==='fx')return `<span class="coin">${name[0]}</span>`;
+  if(x==='idx')return `<span class="coin">${name[0]}${/^[a-z0-9.-]+$/i.test(WEB[name]||'')?`<img alt="" src="https://www.google.com/s2/favicons?domain=${WEB[name]}&sz=64" onerror="this.remove()">`:''}</span>`;
   const c=base(name),k=c.split(':').pop().replace(/^k(?=[A-Z])/,'');
   const own=`https://app.hyperliquid.xyz/coins/${c}.svg`,alt=`https://assets.coincap.io/assets/icons/${k.toLowerCase()}@2x.png`;
   const hip=`https://app.hyperliquid.xyz/coins/xyz:${k}.svg`; // logo saham di Hyperliquid, dipakai juga untuk Bybit dan Lighter
@@ -233,6 +235,9 @@ async function hlPerp(dex){const[m,ctx]=await HL({type:'metaAndAssetCtxs',...(de
     return{...item('hl','perp',u.name),off:u.isDelisted,price:p,chg:(p/c.prevDayPx-1)*100,vol:+c.dayNtlVlm,fr:c.funding!=null?c.funding*800:undefined,oi:c.openInterest*c.markPx||undefined}}).filter(v=>!v.off)}
 const memo={};
 async function cached(k,f){const c=memo[k];if(c&&Date.now()-c.t<6e4)return c.v;const v=await f();memo[k]={t:Date.now(),v};return v}
+// pair FX/komoditas yang tersedia live di trade.xyz (Hyperliquid); sisanya Yahoo harian
+const XYZ={XAU:'xyz:GOLD',BRENTOIL:'xyz:BRENTOIL',XAG:'xyz:SILVER',NATGAS:'xyz:NATGAS',COPPER:'xyz:COPPER',EURUSD:'xyz:EUR',USDJPY:'xyz:JPY',GBPUSD:'xyz:GBP'};
+const isLive=(x,sym)=>x==='fx'&&sym.startsWith('xyz:'),isDaily=(x,sym)=>x==='idx'||(x==='fx'&&!sym.startsWith('xyz:'));
 const SOURCES={
  'Bybit perp':()=>bybit('linear'),'Bybit inverse':()=>bybit('inverse'),
  'Hyperliquid perp':()=>hlPerp(),
@@ -242,12 +247,17 @@ const SOURCES={
    const fr=new Map(f.funding_rates.filter(r=>r.exchange==='lighter').map(r=>[r.symbol,r.rate*100]));
    return d.order_book_details.filter(i=>i.status==='active').map(i=>({...item('lighter','perp',i.symbol),price:+i.last_trade_price,chg:+i.daily_price_change,vol:+i.daily_quote_token_volume,
      fr:fr.get(i.symbol),oi:i.open_interest*i.last_trade_price||undefined}))},
+ 'FX & Komoditas':async()=>{const[y,h]=await Promise.all([idxGet('macro.json').catch(()=>[]),cached('xyz',()=>hlPerp('xyz')).catch(()=>[])]);
+   const row=(name,sym,q,m={})=>({...item('fx','macro',sym,name),price:q.price??q.close,chg:q.chg,atr:m.atr,w1:m.w1,m1:m.m1});
+   const live=Object.entries(XYZ).map(([name,sym])=>{const q=h.find(v=>v.sym===sym),m=y.find(v=>v.code===name);return q?row(name,sym,q,m):m&&row(name,name,m,m)}).filter(Boolean);
+   const out=[...live,...y.filter(m=>!(m.code in XYZ)).map(m=>row(m.code,m.code,m,m))];if(!out.length)throw Error('empty');return out},
  'ID Stocks':async()=>(await idxGet('list.json')).map(i=>(WEB[i.code]=i.web,{...item('idx','stock',i.code),price:i.close,chg:i.chg,vol:i.code==='IHSG'?undefined:i.value,surge:i.surge,hot:hot(i),mcap:i.mcap}))};
 const TOP=['BTCUSDT','BTC','ETHUSDT','ETH'],rank=p=>(TOP.indexOf(p.name)+1)||99;
 let found=[],shown=0,only='';
-for(const[x,n]of Object.entries(EX)){const b=document.createElement('button');b.textContent=n;if(x==='idx')b.className='sid';
+for(const[x,n]of Object.entries(EX)){const b=document.createElement('button');b.textContent=n;if(x==='idx')b.className='sid';if(x==='fx')b.className='fxb';
   b.onclick=()=>{only=only===x?'':x;for(const c of $('#exf').children)c.classList.toggle('on',c===b&&only===x);showList()};$('#exf').append(b)}
-let sortKey='vol',dir=-1,idxView=false,wasIdx=false;
+let sortKey='vol',dir=-1,idxView=false,wasIdx=false,fxView=false,wasFx=false;
+const pc=v=>Number.isFinite(v)?`<span class="${v>=0?'up':'down'}">${(v>0?'+':'')+v.toFixed(2)}%</span>`:'<span>–</span>';
 let watch=new Set();try{watch=new Set(JSON.parse(localStorage.getItem('watch'))||[])}catch{}
 const wkey=p=>p.x+':'+p.cat+':'+p.sym;
 function star(p){const e=document.createElement('span'),set=()=>{const on=watch.has(wkey(p));e.textContent=on?'★':'☆';e.classList.toggle('on',on);e.title=on?'Remove from watchlist':'Add to watchlist'};
@@ -257,7 +267,7 @@ function star(p){const e=document.createElement('span'),set=()=>{const on=watch.
 const num=v=>Number.isFinite(v),big=v=>!num(v)?'–':v>=1e12?(v/1e12).toFixed(2)+'T':v>=1e9?(v/1e9).toFixed(2)+'B':v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?(v/1e3).toFixed(1)+'K':v.toFixed(0);
 const px=v=>num(v)&&v?v.toLocaleString('en-US',{maximumSignificantDigits:6}):'–';
 function row(p){const b=document.createElement('button'),up=p.chg>=0;b.className='row';
-  b.innerHTML=`<span class="nm">${coin(p.name,p.x,p.stock)}<span><b></b><small>${EX[p.x]}</small></span></span><span>${px(p.price)}</span><span class="${up?'up':'down'}">${num(p.chg)?(up?'+':'')+p.chg.toFixed(2)+'%':'–'}</span><span>${big(p.vol)}</span>${idxView?`<span>${big(p.mcap)}</span><span>${num(p.surge)?p.surge.toFixed(1)+'×':'–'}</span>`:`<span class="${p.fr>0?'up':p.fr<0?'down':''}">${num(p.fr)?(p.fr>0?'+':'')+p.fr.toFixed(4)+'%':'–'}</span><span>${big(p.oi)}</span>`}`;
+  b.innerHTML=`<span class="nm">${coin(p.name,p.x,p.stock)}<span><b></b><small>${p.x==='fx'?(isLive(p.x,p.sym)?'Live · XYZ':'Yahoo harian'):EX[p.x]}</small></span></span><span>${px(p.price)}</span><span class="${up?'up':'down'}">${num(p.chg)?(up?'+':'')+p.chg.toFixed(2)+'%':'–'}</span>${fxView?`<span>${num(p.atr)?p.atr.toFixed(2)+'%':'–'}</span>${pc(p.w1)}${pc(p.m1)}`:`<span>${big(p.vol)}</span>`+(idxView?`<span>${big(p.mcap)}</span><span>${num(p.surge)?p.surge.toFixed(1)+'×':'–'}</span>`:`<span class="${p.fr>0?'up':p.fr<0?'down':''}">${num(p.fr)?(p.fr>0?'+':'')+p.fr.toFixed(4)+'%':'–'}</span><span>${big(p.oi)}</span>`)}`;
   b.querySelector('b').textContent=p.name;b.querySelector('.nm').prepend(star(p));b.onclick=()=>{Object.assign(cur,p);$('#picker').hidden=true;load()};b.classList.toggle('cur',isCur(p));return b}
 const isCur=p=>p.x===cur.x&&p.sym===cur.sym&&(!cur.cat||p.cat===cur.cat);
 new MutationObserver(()=>{if($('#picker').hidden)return;setTimeout(()=>{const i=found.findIndex(isCur);if(i<0||i>600)return;while(shown<=i)more();
@@ -266,14 +276,18 @@ function more(){$('#list').append(...found.slice(shown,shown+=100).map(row))}
 function showList(keep){const q=$('#q').value.trim().toUpperCase(),l=$('#list'),top=l.scrollTop,n=shown;
   const inTab=p=>only==='watch'?watch.has(wkey(p)):only==='idx'?p.x==='idx'&&(!!q||p.hot):only?p.x===only:q||p.x!=='idx',match=pairs.filter(p=>inTab(p)&&p.name.toUpperCase().includes(q));
   idxView=only==='idx'||((only==='watch'||(!only&&!!q))&&match.length>0&&match.every(p=>p.x==='idx'));
+  fxView=only==='fx'||(match.length>0&&match.every(p=>p.x==='fx'));
   $('#picker').classList.toggle('idxv',idxView);
+  const third=$('#head').children[3];third.dataset.s=fxView?'atr':'vol';
   const slot=$('#head').children[4];slot.dataset.s=idxView?'mcap':'fr';slot.dataset.t=idxView?'Mkt Cap':'8H Fund';
   const last=$('#head').children[5];last.dataset.s=idxView?'surge':'oi';last.dataset.t=idxView?'Surge':'OI';
   if(idxView!==wasIdx){wasIdx=idxView;sortKey=idxView&&pairs.some(p=>num(p.surge))?'surge':'vol';dir=-1}
+  if(fxView){slot.dataset.s='w1';slot.dataset.t='1 Minggu';last.dataset.s='m1';last.dataset.t='1 Bulan'}
+  if(fxView!==wasFx){wasFx=fxView;sortKey=fxView?'order':'vol';dir=-1} // FX: urutan asli sampai judul kolom diklik
   const val=p=>num(p[sortKey])?p[sortKey]:-Infinity;
   found=match.sort((a,b)=>sortKey==='name'?dir*a.name.localeCompare(b.name):dir*(val(a)-val(b)));
   $('#q').placeholder='Search '+pairs.filter(p=>only==='watch'?watch.has(wkey(p)):only?p.x===only:p.x!=='idx').length+' pairs';
-  $('#head').children[3].dataset.t=idxView?'Value (Rp)':'Volume';
+  third.dataset.t=fxView?'Range/hari':idxView?'Value (Rp)':'Volume';
   for(const h of $('#head').children)h.textContent=h.dataset.t+(h.dataset.s===sortKey?(dir<0?' ▼':' ▲'):'');
   l.replaceChildren();shown=0;more();if(keep===true){while(shown<n&&shown<found.length)more();l.scrollTop=top}else l.scrollTop=0}
 for(const[k,t]of[['name','Name'],['price','Price'],['chg','24H %'],['vol','Volume'],['fr','8H Fund'],['oi','OI']]){const h=document.createElement('button');h.dataset.s=k;h.dataset.t=t;
@@ -308,9 +322,9 @@ $('#pair').onclick=()=>{const p=$('#picker');p.hidden=!p.hidden;if(!p.hidden){$(
 addEventListener('pointerdown',e=>{const p=$('#picker');if(p.hidden||p.contains(e.target)||$('#pair').contains(e.target))return;p.hidden=true;if($('#wrap').contains(e.target)){e.stopPropagation();e.preventDefault()}},true);
 $('#q').oninput=()=>showList();
 async function load(){
-  if(cur.x==='idx'&&SEC[cur.tf]<86400)cur.tf='1d';
-  for(const b of document.querySelectorAll('[data-tf]'))b.hidden=cur.x==='idx'&&SEC[b.dataset.tf]<86400;
-  const my=++gen,{x,sym:s,tf,name,stock}=cur,a=ADAPTERS[x];
+  if(isDaily(cur.x,cur.sym)&&SEC[cur.tf]<86400)cur.tf='1d';
+  for(const b of document.querySelectorAll('[data-tf]'))b.hidden=isDaily(cur.x,cur.sym)&&SEC[b.dataset.tf]<86400;
+  const my=++gen,{x,sym:s,tf,name,stock}=cur,a=ADAPTERS[isLive(x,s)?'hl':x];
   try{localStorage.setItem('cur',JSON.stringify(cur))}catch{}
   $('#pair').innerHTML='<svg viewBox="0 0 20 20"><path d="M9 3a6 6 0 100 12a6 6 0 000-12zM13.5 13.5L18 18"/></svg> '+coin(name,x,stock)+' '+name+' <span class="ex">'+EX[x]+'</span>';lastTick=0;
   for(const b of document.querySelectorAll('[data-tf]'))b.classList.toggle('on',b.dataset.tf===tf);
@@ -321,14 +335,14 @@ async function load(){
   hist.u=[];hist.r=[];hist.last=JSON.stringify(shapes);
   pending.clear();bars=[];candles.setData([]);vol.setData([]);drawEMA();drawInd();$('#status').textContent='Loading…';
   try{const btf=baseTf(x,tf);let h=await a.history(s,btf);if(my!==gen)return;if(!h.length)throw Error('no data');
-    raw=new Map(h.map(b=>[b.time,b]));if(isLong(tf))h=agg(h,tf);bars=h;const p=h.at(-1).close,d=x==='idx'&&s!=='IHSG'?0:p>100?2:p>1?4:p>.01?6:8;
+    raw=new Map(h.map(b=>[b.time,b]));if(isLong(tf))h=agg(h,tf);bars=h;const p=h.at(-1).close,d=x==='fx'?(p>20?3:p>1?5:5):x==='idx'&&s!=='IHSG'?0:p>100?2:p>1?4:p>.01?6:8;
     candles.applyOptions({priceFormat:{type:'price',precision:d,minMove:10**-d}});
     candles.setData(h);vol.setData(h.map(volBar));drawEMA();drawInd();chart.priceScale('right').applyOptions({autoScale:true});chart.timeScale().scrollToRealTime();redraw();
     connect(my,a,s,btf);
   }catch(e){if(my===gen)$('#status').textContent='Error: '+e.message}
 }
 function connect(my,a,s,tf){
-  if(!a.url){$('#status').textContent='ID Stocks · daily data '+new Date(bars.at(-1).time*1000).toISOString().slice(0,10);return}
+  if(!a.url){$('#status').textContent=EX[cur.x]+' · daily data '+new Date(bars.at(-1).time*1000).toISOString().slice(0,10);return}
   ws=new WebSocket(a.url(s,tf));
   ws.onopen=()=>{$('#status').textContent='Waiting for data…';if(a.sub)ws.send(JSON.stringify(a.sub(s,tf)));
     if(a.ping)timer=setInterval(()=>ws.send(JSON.stringify(a.ping)),20000)};
@@ -552,7 +566,7 @@ setInterval(()=>{if(!$('#calc').hidden)fill()},500);
 // klik di luar menutup kalkulator; isinya tetap tersimpan di kolom
 addEventListener('pointerdown',e=>{const c=$('#calc');if(!c.hidden&&!c.contains(e.target)&&!e.target.closest('[title="Calculator"]'))c.hidden=true},true);
 /* ---------- hitung mundur candle ---------- */
-setInterval(()=>{const el=$('#cd'),b=bars.at(-1),tf=cur.tf;el.textContent='';if(!b||cur.x==='idx')return;
+setInterval(()=>{const el=$('#cd'),b=bars.at(-1),tf=cur.tf;el.textContent='';if(!b||isDaily(cur.x,cur.sym))return;
   let end=b.time+SEC[tf];if(tf in MONTHS){const d=new Date(b.time*1000);end=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+MONTHS[tf],1)/1000}
   const t=Math.floor(end-Date.now()/1000);if(t<0)return;const p=v=>String(v).padStart(2,'0'),h=Math.floor(t%86400/3600);
   el.textContent='⏱ '+(t>=86400?Math.floor(t/86400)+'d ':'')+(t>=3600?p(h)+':':'')+p(Math.floor(t%3600/60))+':'+p(t%60)},1000);
