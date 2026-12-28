@@ -118,7 +118,7 @@ const lc=k=>bar(k.t,k.o||0,k.h||0,k.l||0,k.c||0,k.v||0);
 const getJSON=async(u,o)=>{const r=await fetch(u,o);if(!r.ok)throw Error('HTTP '+r.status);return r.json()};
 // saringan tab ID Stocks: rata-rata transaksi, harga, market cap
 const MIN_VALUE=3e9,MIN_PRICE=200,MIN_MCAP=1e12;
-const hot=i=>i.code!=='IHSG'&&i.close>=MIN_PRICE&&(i.adtv??i.value)>=MIN_VALUE&&!(i.mcap<MIN_MCAP)&&(i.up??i.chg>0);
+const hot=i=>i.code!=='IHSG'&&i.close>=MIN_PRICE&&(i.adtv??i.value)>=MIN_VALUE&&!(i.mcap<MIN_MCAP);
 const IDX_DATA='https://raw.githubusercontent.com/otosakaayuu/Charttingg/idx-data/';
 const idxGet=f=>getJSON(IDX_DATA+f);
 const ADAPTERS={
@@ -269,10 +269,10 @@ function showList(keep){const q=$('#q').value.trim().toUpperCase(),l=$('#list'),
   $('#picker').classList.toggle('idxv',idxView);
   const slot=$('#head').children[4];slot.dataset.s=idxView?'mcap':'fr';slot.dataset.t=idxView?'Mkt Cap':'8H Fund';
   const last=$('#head').children[5];last.dataset.s=idxView?'surge':'oi';last.dataset.t=idxView?'Surge':'OI';
-  if(idxView!==wasIdx){wasIdx=idxView;sortKey=idxView?'surge':'vol';dir=-1}
+  if(idxView!==wasIdx){wasIdx=idxView;sortKey=idxView&&pairs.some(p=>num(p.surge))?'surge':'vol';dir=-1}
   const val=p=>num(p[sortKey])?p[sortKey]:-Infinity;
   found=match.sort((a,b)=>sortKey==='name'?dir*a.name.localeCompare(b.name):dir*(val(a)-val(b)));
-  $('#q').placeholder='Search '+pairs.filter(p=>only==='watch'?watch.has(wkey(p)):only?p.x===only&&(only!=='idx'||p.hot):p.x!=='idx').length+' pairs';
+  $('#q').placeholder='Search '+pairs.filter(p=>only==='watch'?watch.has(wkey(p)):only?p.x===only:p.x!=='idx').length+' pairs';
   $('#head').children[3].dataset.t=idxView?'Value (Rp)':'Volume';
   for(const h of $('#head').children)h.textContent=h.dataset.t+(h.dataset.s===sortKey?(dir<0?' ▼':' ▲'):'');
   l.replaceChildren();shown=0;more();if(keep===true){while(shown<n&&shown<found.length)more();l.scrollTop=top}else l.scrollTop=0}
