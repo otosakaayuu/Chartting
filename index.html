@@ -56,9 +56,7 @@ nav button{position:relative}
 #fav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.5;vertical-align:middle}
 #ctx{position:absolute;z-index:7;background:#10151b;border:1px solid #2b343f;border-radius:6px;padding:3px}
 #ctx[hidden]{display:none}#ctx button{padding:6px 18px;color:#9013d6}
-#picker:not(.idxv){width:min(720px,calc(100% - 16px))}#picker.idxv #head button:last-child{display:none!important}
-#picker.idxv #head,#picker.idxv #list button.row{grid-template-columns:minmax(0,1.6fr) 1fr .8fr .8fr .9fr}
-#head,#list button.row{display:grid;grid-template-columns:minmax(0,1.6fr) 1fr .8fr .8fr .9fr .8fr;gap:6px;align-items:center;text-align:right}
+#picker{width:min(720px,calc(100% - 16px))}#head,#list button.row{display:grid;grid-template-columns:minmax(0,1.6fr) 1fr .8fr .8fr .9fr .8fr;gap:6px;align-items:center;text-align:right}
 #head{padding-left:104px;color:#8592a0}#head button{text-align:right;padding:2px 6px}#head button:first-child{text-align:left}
 #list button.row{flex:none}.nm{display:flex;gap:8px;align-items:center;text-align:left;min-width:0;overflow:hidden}.nm small{display:block;color:#8592a0}
 .up{color:#2fbf8f}.down{color:#9013d6}
@@ -118,6 +116,9 @@ const BY={'1m':'1','5m':'5','15m':'15','1h':'60','4h':'240','1d':'D','1w':'W','1
 const bar=(t,o,h,l,c,v)=>({time:t/1000,open:+o,high:+h,low:+l,close:+c,volume:+v});
 const lc=k=>bar(k.t,k.o||0,k.h||0,k.l||0,k.c||0,k.v||0);
 const getJSON=async(u,o)=>{const r=await fetch(u,o);if(!r.ok)throw Error('HTTP '+r.status);return r.json()};
+// saringan tab ID Stocks: rata-rata transaksi, harga, market cap
+const MIN_VALUE=3e9,MIN_PRICE=200,MIN_MCAP=1e12;
+const hot=i=>i.code!=='IHSG'&&i.close>=MIN_PRICE&&(i.adtv??i.value)>=MIN_VALUE&&!(i.mcap<MIN_MCAP)&&(i.up??i.chg>0);
 const IDX_DATA='https://raw.githubusercontent.com/otosakaayuu/Charttingg/idx-data/';
 const idxGet=f=>getJSON(IDX_DATA+f);
 const ADAPTERS={
@@ -241,12 +242,12 @@ const SOURCES={
    const fr=new Map(f.funding_rates.filter(r=>r.exchange==='lighter').map(r=>[r.symbol,r.rate*100]));
    return d.order_book_details.filter(i=>i.status==='active').map(i=>({...item('lighter','perp',i.symbol),price:+i.last_trade_price,chg:+i.daily_price_change,vol:+i.daily_quote_token_volume,
      fr:fr.get(i.symbol),oi:i.open_interest*i.last_trade_price||undefined}))},
- 'ID Stocks':async()=>(await idxGet('list.json')).map(i=>(WEB[i.code]=i.web,{...item('idx','stock',i.code),price:i.close,chg:i.chg,vol:i.code==='IHSG'?undefined:i.adtv??i.value,mcap:i.mcap}))};
+ 'ID Stocks':async()=>(await idxGet('list.json')).map(i=>(WEB[i.code]=i.web,{...item('idx','stock',i.code),price:i.close,chg:i.chg,vol:i.code==='IHSG'?undefined:i.value,surge:i.surge,hot:hot(i),mcap:i.mcap}))};
 const TOP=['BTCUSDT','BTC','ETHUSDT','ETH'],rank=p=>(TOP.indexOf(p.name)+1)||99;
 let found=[],shown=0,only='';
 for(const[x,n]of Object.entries(EX)){const b=document.createElement('button');b.textContent=n;if(x==='idx')b.className='sid';
   b.onclick=()=>{only=only===x?'':x;for(const c of $('#exf').children)c.classList.toggle('on',c===b&&only===x);showList()};$('#exf').append(b)}
-let sortKey='vol',dir=-1,idxView=false;
+let sortKey='vol',dir=-1,idxView=false,wasIdx=false;
 let watch=new Set();try{watch=new Set(JSON.parse(localStorage.getItem('watch'))||[])}catch{}
 const wkey=p=>p.x+':'+p.cat+':'+p.sym;
 function star(p){const e=document.createElement('span'),set=()=>{const on=watch.has(wkey(p));e.textContent=on?'★':'☆';e.classList.toggle('on',on);e.title=on?'Remove from watchlist':'Add to watchlist'};
@@ -256,21 +257,22 @@ function star(p){const e=document.createElement('span'),set=()=>{const on=watch.
 const num=v=>Number.isFinite(v),big=v=>!num(v)?'–':v>=1e12?(v/1e12).toFixed(2)+'T':v>=1e9?(v/1e9).toFixed(2)+'B':v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?(v/1e3).toFixed(1)+'K':v.toFixed(0);
 const px=v=>num(v)&&v?v.toLocaleString('en-US',{maximumSignificantDigits:6}):'–';
 function row(p){const b=document.createElement('button'),up=p.chg>=0;b.className='row';
-  b.innerHTML=`<span class="nm">${coin(p.name,p.x,p.stock)}<span><b></b><small>${EX[p.x]}</small></span></span><span>${px(p.price)}</span><span class="${up?'up':'down'}">${num(p.chg)?(up?'+':'')+p.chg.toFixed(2)+'%':'–'}</span><span>${big(p.vol)}</span>${idxView?`<span>${big(p.mcap)}</span>`:`<span class="${p.fr>0?'up':p.fr<0?'down':''}">${num(p.fr)?(p.fr>0?'+':'')+p.fr.toFixed(4)+'%':'–'}</span><span>${big(p.oi)}</span>`}`;
+  b.innerHTML=`<span class="nm">${coin(p.name,p.x,p.stock)}<span><b></b><small>${EX[p.x]}</small></span></span><span>${px(p.price)}</span><span class="${up?'up':'down'}">${num(p.chg)?(up?'+':'')+p.chg.toFixed(2)+'%':'–'}</span><span>${big(p.vol)}</span>${idxView?`<span>${big(p.mcap)}</span><span>${num(p.surge)?p.surge.toFixed(1)+'×':'–'}</span>`:`<span class="${p.fr>0?'up':p.fr<0?'down':''}">${num(p.fr)?(p.fr>0?'+':'')+p.fr.toFixed(4)+'%':'–'}</span><span>${big(p.oi)}</span>`}`;
   b.querySelector('b').textContent=p.name;b.querySelector('.nm').prepend(star(p));b.onclick=()=>{Object.assign(cur,p);$('#picker').hidden=true;load()};b.classList.toggle('cur',isCur(p));return b}
 const isCur=p=>p.x===cur.x&&p.sym===cur.sym&&(!cur.cat||p.cat===cur.cat);
 new MutationObserver(()=>{if($('#picker').hidden)return;setTimeout(()=>{const i=found.findIndex(isCur);if(i<0||i>600)return;while(shown<=i)more();
   $('#list .cur')?.scrollIntoView({block:'nearest'})},0)}).observe($('#picker'),{attributes:true,attributeFilter:['hidden']});
 function more(){$('#list').append(...found.slice(shown,shown+=100).map(row))}
 function showList(keep){const q=$('#q').value.trim().toUpperCase(),l=$('#list'),top=l.scrollTop,n=shown;
-  const inTab=p=>only==='watch'?watch.has(wkey(p)):only?p.x===only:q||p.x!=='idx',match=pairs.filter(p=>inTab(p)&&p.name.toUpperCase().includes(q));
+  const inTab=p=>only==='watch'?watch.has(wkey(p)):only==='idx'?p.x==='idx'&&(!!q||p.hot):only?p.x===only:q||p.x!=='idx',match=pairs.filter(p=>inTab(p)&&p.name.toUpperCase().includes(q));
   idxView=only==='idx'||((only==='watch'||(!only&&!!q))&&match.length>0&&match.every(p=>p.x==='idx'));
   $('#picker').classList.toggle('idxv',idxView);
   const slot=$('#head').children[4];slot.dataset.s=idxView?'mcap':'fr';slot.dataset.t=idxView?'Mkt Cap':'8H Fund';
-  if(idxView?sortKey==='fr'||sortKey==='oi':sortKey==='mcap')sortKey='vol';
+  const last=$('#head').children[5];last.dataset.s=idxView?'surge':'oi';last.dataset.t=idxView?'Surge':'OI';
+  if(idxView!==wasIdx){wasIdx=idxView;sortKey=idxView?'surge':'vol';dir=-1}
   const val=p=>num(p[sortKey])?p[sortKey]:-Infinity;
   found=match.sort((a,b)=>sortKey==='name'?dir*a.name.localeCompare(b.name):dir*(val(a)-val(b)));
-  $('#q').placeholder='Search '+pairs.filter(p=>only==='watch'?watch.has(wkey(p)):only?p.x===only:p.x!=='idx').length+' pairs';
+  $('#q').placeholder='Search '+pairs.filter(p=>only==='watch'?watch.has(wkey(p)):only?p.x===only&&(only!=='idx'||p.hot):p.x!=='idx').length+' pairs';
   $('#head').children[3].dataset.t=idxView?'Value (Rp)':'Volume';
   for(const h of $('#head').children)h.textContent=h.dataset.t+(h.dataset.s===sortKey?(dir<0?' ▼':' ▲'):'');
   l.replaceChildren();shown=0;more();if(keep===true){while(shown<n&&shown<found.length)more();l.scrollTop=top}else l.scrollTop=0}
