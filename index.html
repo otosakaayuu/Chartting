@@ -137,7 +137,8 @@ const ADAPTERS={
   url:()=>'wss://api.hyperliquid.xyz/ws',
   sub:(s,tf)=>({method:'subscribe',subscription:{type:'candle',coin:s,interval:tf}}),ping:{method:'ping'},
   parse:m=>m.channel==='candle'?[bar(m.data.t,m.data.o,m.data.h,m.data.l,m.data.c,m.data.v)]:[]},
- fx:{history:async s=>(await idxGet(s+'.json')).map(([d,o,h,l,c,v])=>bar(Date.parse(d),o,h,l,c,v))},
+ // FX Yahoo: open hampir selalu = close, jadi open diambil dari close sebelumnya (high/low disesuaikan)
+ fx:{history:async s=>(await idxGet(s+'.json')).map(([d,o,h,l,c,v],i,a)=>{if(i&&s.length===6&&s!=='COPPER'&&s!=='NATGAS')o=a[i-1][4];return bar(Date.parse(d),o,Math.max(h,o),Math.min(l,o),c,v)})},
  idx:{history:async s=>(await idxGet(s+'.json')).map(([d,o,h,l,c,v])=>bar(Date.parse(d),o,h,l,c,v))},
  lighter:{
   async history(s,tf){const B='https://mainnet.zklighter.elliot.ai/api/v1/';
